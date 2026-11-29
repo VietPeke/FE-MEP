@@ -29,10 +29,14 @@ const UnitConversionSection = ({ p }) => (
           <label className="text-sm font-semibold text-slate-700">Giá bán</label>
           <input
             type="text"
-            className="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-right text-sm text-slate-500 cursor-not-allowed"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-right text-sm focus:border-primary focus:outline-none"
             value={p.formatMoney(p.baseUnit.price)}
-            disabled
-            readOnly
+            onChange={(e) =>
+              p.setBaseUnit({
+                ...p.baseUnit,
+                price: Number(e.target.value.replaceAll(',', '')) || 0,
+              })
+            }
           />
         </div>
         <div className="flex items-center gap-2 pb-2">
