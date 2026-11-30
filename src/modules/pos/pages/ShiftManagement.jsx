@@ -31,6 +31,31 @@ const toLocalDateStr = (d) => {
   return `${y}-${m}-${day}`;
 };
 
+// Phân loại phiếu đổi trả:
+//  - Trả (REFUND)                       -> hoàn tiền
+//  - Đổi chênh (EXCHANGE có tiền lệch) -> khách trả thêm(+) / hoàn lại(-)
+//  - Bảo hành (EXCHANGE ngang giá)     -> không đổi tiền
+// Trả về nhãn, màu badge, và số tiền CÓ DẤU (+: khách đưa thêm, -: hoàn lại khách).
+const classifyReturn = (r) => {
+  const rType = String(r?.returnType || r?.return_type || '').toUpperCase();
+  const num = (v) => parseFloat(v ?? 0) || 0;
+  const delta = num(r?.deltaAmount ?? r?.delta_amount);
+  const pay = num(r?.payAmount ?? r?.pay_amount);
+  const refundCust = num(r?.refundAmountCustomer ?? r?.refund_amount_customer);
+  const isRefund = rType === 'REFUND';
+  const isExchangeDiff = !isRefund && (delta !== 0 || pay > 0 || refundCust > 0);
+  const label = isRefund ? 'Trả' : isExchangeDiff ? 'Đổi chênh' : 'Bảo hành';
+  const badge = isRefund
+    ? 'bg-red-100 text-red-700'
+    : isExchangeDiff
+      ? 'bg-amber-100 text-amber-700'
+      : 'bg-yellow-100 text-yellow-800';
+  let signed = 0;
+  if (isRefund) signed = -Math.abs(num(r?.refundAmount ?? r?.refund_amount));
+  else if (isExchangeDiff) signed = delta; // + khách trả thêm, - hoàn lại, 0 = ngang giá
+  return { isRefund, isExchangeDiff, label, badge, signed };
+};
+
 // Lưu/lấy tên thu ngân theo shiftId (dùng khi API không trả về userName)
 const SHIFT_CASHIER_KEY = 'pos_shift_cashiers';
 const getSavedCashiers = () => {
@@ -91,6 +116,22 @@ const mapShift = (s) => {
   };
 };
 
+// ─── Lý do chênh lệch tiền mặt khi chốt ca ──────────────────────────────────
+// Chỉ dùng khi Tiền mặt thực tế ≠ Số dư cuối dự kiến.
+// THỪA (thực tế > dự kiến): tiền quỹ nhiều hơn hệ thống tính.
+const CASH_SURPLUS_REASONS = [
+  'Khách không lấy lại tiền thừa',
+  'Quên tạo đơn / Quên bấm thanh toán trên phần mềm',
+  'Thu tiền đơn nợ/đơn cũ chưa cập nhật hệ thống',
+];
+// THIẾU (thực tế < dự kiến): tiền quỹ ít hơn hệ thống tính.
+const CASH_SHORTAGE_REASONS = [
+  'Trả thừa tiền cho khách (thối sai)',
+  'Nhầm mệnh giá / thiếu tiền lẻ',
+  'Quên bấm thanh toán, đơn chưa ghi nhận (doanh thu ảo)',
+  'Tiền bị mất / thất thoát',
+];
+
 export const ShiftManagement = () => {
   const { user } = useAuth();
   const staffName = user?.fullName || user?.name || user?.email || 'Thu ngân';
@@ -134,7 +175,7 @@ export const ShiftManagement = () => {
   }, [dateFilter, pageSize]);
 
   const [startForm, setStartForm] = useState({ openingBalance: '1000000' });
-  const [endForm, setEndForm] = useState({ actualCashCount: '', note: '', forceClose: false, forceCloseReason: '' });
+  const [endForm, setEndForm] = useState({ actualCashCount: '', note: '', diffReason: '', forceClose: false, forceCloseReason: '' });
 
   // Load shifts từ API (có phân trang server-side)
   const fetchShifts = useCallback(async () => {
@@ -284,6 +325,8 @@ export const ShiftManagement = () => {
           o.discountPercent || o.discountPercent || o.DiscountPercent || 0
         ),
         paymentMethod: o.paymentMethod || '',
+        cashReceived: o.cashReceived,
+        changeAmount: o.changeAmount,
         cashier: o.userName || o.cashier || o.createdBy || openShift.cashier,
         items: o.items || [],
         itemCount: o.items?.length || o.itemCount || 0,
@@ -357,6 +400,29 @@ export const ShiftManagement = () => {
         0
       );
 
+      // Đổi hàng chênh lệch trong ca (returnType=EXCHANGE có Delta > 0):
+      // tiền mặt/CK/đół cộng vào ca. Lọc theo thời gian ca (khác bảo hành — luồng riêng).
+      const shiftExchanges = allReturns.filter((r) => {
+        const rStatus = String(r.status || '').toUpperCase();
+        const rType = String(r.returnType || r.return_type || '').toUpperCase();
+        const rDate = new Date(r.createdAt || r.created_at || 0).getTime();
+        const pay = parseFloat(r.payAmount ?? 0) || 0;
+        const delta = parseFloat(r.deltaAmount ?? 0) || 0;
+        return (
+          rStatus !== 'CANCELLED' &&
+          rType === 'EXCHANGE' &&
+          rDate >= shiftStartUTCForReturns &&
+          (delta !== 0 || pay > 0)
+        );
+      });
+      const exchDeltaTotal = shiftExchanges.reduce((sum, r) => sum + (parseFloat(r.deltaAmount ?? 0) || 0), 0);
+      const exchPayCash = shiftExchanges
+        .filter((r) => String(r.paymentMethod || '').toUpperCase() === 'CASH')
+        .reduce((sum, r) => sum + (parseFloat(r.payAmount ?? 0) || 0), 0);
+      const exchPayTransfer = shiftExchanges
+        .filter((r) => String(r.paymentMethod || '').toUpperCase() === 'TRANSFER')
+        .reduce((sum, r) => sum + (parseFloat(r.payAmount ?? 0) || 0), 0);
+
       // Tính stats từ orders — net revenue = gross - hoàn trả (REFUND) trong ca
       const grossRevenue = filteredOrders.reduce((sum, o) => sum + o.totalAmount, 0);
       let totalDiscount = filteredOrders.reduce(
@@ -428,14 +494,14 @@ export const ShiftManagement = () => {
 
       setShiftSummary({
         ...summaryData,
-        totalRevenue,
-        totalSales: totalRevenue,
+        totalRevenue: totalRevenue + exchDeltaTotal,
+        totalSales: totalRevenue + exchDeltaTotal,
         totalDiscount,
         orderCount,
-        cashSales: cashSales - cashRefunds, // trừ tiền mặt đã hoàn
-        cashSalesGross: cashSales, // giữ lại để tính số dư cuối dự kiến
+        cashSales: (cashSales - cashRefunds) + exchPayCash, // trừ tiền mặt đã hoàn + cộng tiền chênh mặt
+        cashSalesGross: cashSales + exchPayCash, // giữ lại để tính số dư cuối dự kiến
         cardSales,
-        transferSales,
+        transferSales: transferSales + exchPayTransfer, // cộng tiền chênh chuyển khoản
         cashRefunds,
       });
       setShiftOrders(filteredOrders);
@@ -461,6 +527,8 @@ export const ShiftManagement = () => {
                   code: needFetch[idx].invoiceCode,
                   totalAmount: amt,
                   paymentMethod: pm,
+                  cashReceived: d.cashReceived,
+                  changeAmount: d.changeAmount,
                 });
               }
             });
@@ -468,7 +536,7 @@ export const ShiftManagement = () => {
             setShiftOrders((prev) =>
               prev.map((o) => {
                 const u = updates.find((x) => x.code === o.invoiceCode);
-                return u ? { ...o, totalAmount: u.totalAmount, paymentMethod: u.paymentMethod } : o;
+                return u ? { ...o, totalAmount: u.totalAmount, paymentMethod: u.paymentMethod, cashReceived: u.cashReceived, changeAmount: u.changeAmount } : o;
               })
             );
             setShiftSummary((prev) => {
@@ -609,21 +677,28 @@ export const ShiftManagement = () => {
   };
 
   const handleOpenEndModal = () => {
-    setEndForm({ actualCashCount: '', note: '', forceClose: false, forceCloseReason: '' });
+    setEndForm({ actualCashCount: '', note: '', diffReason: '', forceClose: false, forceCloseReason: '' });
     setExpandedSalesUser(null);
     setShowEndModal(true);
   };
 
   const handleEndShift = async () => {
     if (!openShift) return;
-    // Kiểm tra nếu tiền mặt lệch so với dự kiến thì bắt buộc nhập ghi chú
+    // Kiểm tra nếu tiền mặt lệch so với dự kiến: bắt buộc chọn lý do + nhập ghi chú chi tiết
     const expectedAmount =
       (openShift?.openingBalance || 0) + ((shiftSummary || openShift)?.cashSales || 0);
     const actualAmount = parseFloat(endForm.actualCashCount) || 0;
     const hasDiff = actualAmount !== expectedAmount;
-    if (hasDiff && !endForm.note.trim()) {
-      alert('Số tiền thực tế chênh lệch so với dự kiến. Vui lòng nhập ghi chú giải thích lý do.');
-      return;
+    if (hasDiff) {
+      // Validation: chênh lệch → PHẢI chọn lý do (dropdown) VÀ nhập ghi chú chi tiết
+      if (!endForm.diffReason) {
+        alert('Tiền mặt thực tế chênh lệch so với dự kiến. Vui lòng chọn "Lý do chênh lệch".');
+        return;
+      }
+      if (!endForm.note.trim()) {
+        alert('Vui lòng nhập ghi chú giải thích chi tiết lý do chênh lệch.');
+        return;
+      }
     }
     // Chốt hộ bắt buộc nhập lý do
     if (!isCurrentUserOpener && !endForm.forceCloseReason.trim()) {
@@ -634,9 +709,13 @@ export const ShiftManagement = () => {
       // Backend tự xác định forceClose dựa trên userId gửi request vs userId mở ca
       const isNotOpener = !isCurrentUserOpener;
       console.log('[ShiftManagement] Ending shift:', openShift.id, 'khongPhaiNguoiMoCa:', isNotOpener);
+      // Gộp lý do chênh lệch (dropdown) vào ghi chú gửi backend → không cần sửa backend
+      const combinedNote = endForm.diffReason
+        ? `[Lý do chênh lệch: ${endForm.diffReason}]${endForm.note.trim() ? ' — ' + endForm.note.trim() : ''}`
+        : endForm.note;
       const result = await endShift(openShift.id, {
         actualCash: parseFloat(endForm.actualCashCount) || 0,
-        note: endForm.note,
+        note: combinedNote,
         forceClose: isNotOpener,
         forceCloseReason: isNotOpener ? (endForm.forceCloseReason || `Chốt hộ bởi ${staffName}`) : null,
         closedByUserName: staffName,
@@ -912,8 +991,13 @@ export const ShiftManagement = () => {
                 </p>
                 <p className="mt-1 truncate text-lg font-extrabold text-amber-700">
                   {formatCurrency(
-                    (displayShift.openingBalance || 0) + (displayShift.totalSales || 0)
+                    (displayShift.openingBalance || 0) +
+                      (displayShift.cashSales || 0) +
+                      (displayShift.transferSales || 0)
                   )}
+                </p>
+                <p className="mt-0.5 truncate text-[10px] text-amber-500/80">
+                  (tiền mặt + chuyển khoản)
                 </p>
               </div>
             </div>
@@ -964,6 +1048,11 @@ export const ShiftManagement = () => {
                           createdAt: r.createdAt || r.created_at || '',
                           amount: parseFloat(r.refundAmount || r.refund_amount || 0),
                           cashier: r.staffName || r.userName || r.cashier || r.processedBy || '',
+                          // Trường để phân biệt Đổi chênh lệch vs Bảo hành ngang giá
+                          returnType: rType,
+                          deltaAmount: r.deltaAmount ?? r.delta_amount ?? 0,
+                          payAmount: r.payAmount ?? r.pay_amount ?? 0,
+                          refundAmountCustomer: r.refundAmountCustomer ?? r.refund_amount_customer ?? 0,
                         };
                       });
                     const sales = shiftOrders.map((o) => ({
@@ -977,6 +1066,8 @@ export const ShiftManagement = () => {
                       amount: o.totalAmount,
                       paymentMethod: o.paymentMethod,
                       cashier: o.cashier || '',
+                      cashReceived: o.cashReceived,
+                      changeAmount: o.changeAmount,
                     }));
                     return [...sales, ...returns]
                       .sort((a, b) => b._time - a._time)
@@ -1028,11 +1119,12 @@ export const ShiftManagement = () => {
                                   </span>
                                 )}
                               </div>
-                              <div className="flex shrink-0 items-center gap-2">
-                                <span className="text-xs font-bold text-green-600">
-                                  +{formatCurrency(act.amount)}
-                                </span>
-                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-[#272727] dark:text-[#999999]">
+                              <div className="flex shrink-0 flex-col items-end gap-0.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-bold text-green-600">
+                                    +{formatCurrency(act.amount)}
+                                  </span>
+                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-[#272727] dark:text-[#999999]">
                                   {act.paymentMethod === 'CASH' || act.paymentMethod === 'Cash' || act.paymentMethod === 'Tiền mặt'
                                     ? 'Tiền mặt'
                                     : act.paymentMethod === 'TRANSFER' || act.paymentMethod === 'Transfer' || act.paymentMethod === 'Chuyển khoản'
@@ -1043,11 +1135,18 @@ export const ShiftManagement = () => {
                                           ? 'Kết hợp'
                                           : act.paymentMethod || '-'}
                                 </span>
+                                </div>
+                                {act.cashReceived > 0 && act.changeAmount > 0 && (
+                                  <span className="text-[10px] text-slate-400 dark:text-[#808080]">
+                                    Khách đưa: {formatCurrency(act.cashReceived)} - Thừa: {formatCurrency(act.changeAmount)}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           );
                         }
-                        const isRefund = act._type === 'refund';
+                        const cls = classifyReturn(act);
+                        const isRefund = cls.isRefund;
                         return (
                           <div
                             key={'ret-' + act.id}
@@ -1093,9 +1192,9 @@ export const ShiftManagement = () => {
                                     {act.code}
                                   </span>
                                   <span
-                                    className={`rounded px-1 py-0.5 text-[9px] font-semibold ${isRefund ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`}
+                                    className={`rounded px-1 py-0.5 text-[9px] font-semibold ${cls.badge}`}
                                   >
-                                    {isRefund ? 'Trả' : 'Đổi'}
+                                    {cls.label}
                                   </span>
                                 </div>
                                 <span className="mt-0.5 text-[9px] text-slate-400">
@@ -1118,11 +1217,13 @@ export const ShiftManagement = () => {
                               )}
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
-                              <span
-                                className={`text-xs font-bold ${isRefund ? 'text-red-600' : ''}`}
-                              >
-                                {isRefund && act.amount > 0 ? `-${formatCurrency(act.amount)}` : ''}
-                              </span>
+                              {cls.signed !== 0 && (
+                                <span
+                                  className={`text-xs font-bold ${cls.signed < 0 ? 'text-red-600' : 'text-green-600'}`}
+                                >
+                                  {cls.signed < 0 ? '-' : '+'}{formatCurrency(Math.abs(cls.signed))}
+                                </span>
+                              )}
                             </div>
                           </div>
                         );
@@ -1483,11 +1584,16 @@ export const ShiftManagement = () => {
                 <div className="mt-1.5 flex items-baseline gap-1">
                   <span className="truncate text-xl font-extrabold text-amber-700">
                     {formatCurrency(
-                      (displayShift?.openingBalance || 0) + (displayShift?.cashSales || 0)
+                      (displayShift?.openingBalance || 0) +
+                        (displayShift?.cashSales || 0) +
+                        (displayShift?.transferSales || 0)
                     )}
                   </span>
                   <span className="shrink-0 text-xs text-amber-500">VNĐ</span>
                 </div>
+                <p className="mt-0.5 truncate text-[10px] text-amber-600/70">
+                  (tiền mặt + chuyển khoản)
+                </p>
               </div>
               <div className="overflow-hidden rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-white p-4 transition-shadow hover:shadow-sm">
                 <p className="truncate text-[11px] font-bold uppercase tracking-wide text-blue-700">
@@ -1561,20 +1667,21 @@ export const ShiftManagement = () => {
                             </div>
                           ))}
                           {userReturns.map((r) => {
-                            const rType = String(r.returnType || r.return_type || '').toUpperCase();
-                            const isRefund = rType === 'REFUND';
+                            const cls = classifyReturn(r);
                             return (
                               <div key={'usr-ret-' + (r.returnCode || r.returnOrderId || r.returnId || r.id)} className="flex items-center justify-between rounded bg-white px-3 py-1.5 text-xs dark:bg-[#1a1a1a]">
                                 <div className="flex items-center gap-2">
-                                  <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${isRefund ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`}>
-                                    {isRefund ? 'Trả' : 'Đổi'}
+                                  <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${cls.badge}`}>
+                                    {cls.label}
                                   </span>
                                   <span className="font-mono text-slate-500">{r.returnCode || r.returnOrderId || r.returnId || r.id || ''}</span>
                                   <span className="text-slate-400">{r.customerName || 'Khách lẻ'}</span>
                                 </div>
-                                <span className={`font-bold ${isRefund ? 'text-red-600' : ''}`}>
-                                  {isRefund && (r.refundAmount || r.refund_amount || 0) > 0 ? `-${formatCurrency(r.refundAmount || r.refund_amount || 0)}` : ''}
-                                </span>
+                                {cls.signed !== 0 && (
+                                  <span className={`font-bold ${cls.signed < 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                    {cls.signed < 0 ? '-' : '+'}{formatCurrency(Math.abs(cls.signed))}
+                                  </span>
+                                )}
                               </div>
                             );
                           })}
@@ -1627,7 +1734,8 @@ export const ShiftManagement = () => {
                       if (raw.length > 12) {
                         raw = raw.slice(0, 12);
                       }
-                      setEndForm((f) => ({ ...f, actualCashCount: raw }));
+                      // Reset lý do chênh lệch khi đổi số (dấu chênh lệch có thể đổi THỪA↔THIẾU)
+                      setEndForm((f) => ({ ...f, actualCashCount: raw, diffReason: '' }));
                     }}
                     className="w-full rounded-xl border-2 border-slate-200 py-3.5 pl-10 pr-4 text-base font-bold transition-all focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:border-[#404040] dark:bg-[#1a1a1a] dark:text-[#e5e5e5] [&::-webkit-inner-spin-button]:appearance-none"
                     maxLength={14}
@@ -1707,6 +1815,37 @@ export const ShiftManagement = () => {
                     );
                   })()}
               </div>
+
+              {/* Lý do chênh lệch (Dropdown) — chỉ hiện khi Tiền thực tế ≠ Số dư dự kiến.
+                  THỪA (diff>0) → 3 lý do; THIẾU (diff<0) → 4 lý do. Bắt buộc chọn khi lệch. */}
+              {(() => {
+                const expectedCash = (displayShift?.openingBalance || 0) + (displayShift?.cashSales || 0);
+                const actualCash = Number(endForm.actualCashCount) || 0;
+                const diff = actualCash - expectedCash;
+                if (!endForm.actualCashCount || diff === 0) return null;
+                const isSurplus = diff > 0;
+                const reasons = isSurplus ? CASH_SURPLUS_REASONS : CASH_SHORTAGE_REASONS;
+                return (
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-red-600">
+                      Lý do chênh lệch <span className="text-red-500">*</span>
+                      <span className={`ml-2 text-xs font-normal ${isSurplus ? 'text-emerald-600' : 'text-amber-600'}`}>
+                        ({isSurplus ? 'thừa tiền' : 'thiếu tiền'})
+                      </span>
+                    </label>
+                    <select
+                      value={endForm.diffReason}
+                      onChange={(e) => setEndForm((f) => ({ ...f, diffReason: e.target.value }))}
+                      className={`w-full rounded-xl border-2 px-4 py-3 text-sm font-medium transition-all focus:outline-none focus:ring-2 ${isSurplus ? 'border-emerald-300 focus:border-emerald-500 focus:ring-emerald-100' : 'border-amber-300 focus:border-amber-500 focus:ring-amber-100'} dark:border-[#404040] dark:bg-[#1a1a1a] dark:text-[#e5e5e5]`}
+                    >
+                      <option value="">— Chọn lý do chênh lệch —</option>
+                      {reasons.map((r) => (
+                        <option key={r} value={r}>{r}</option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })()}
               <div>
                 <label
                   className={`mb-1.5 block text-sm font-semibold ${(() => {
@@ -1896,20 +2035,21 @@ export const ShiftManagement = () => {
                               </div>
                             ))}
                             {userReturns.map((r) => {
-                              const rType = String(r.returnType || r.return_type || '').toUpperCase();
-                              const isRefund = rType === 'REFUND';
+                              const cls = classifyReturn(r);
                               return (
                                 <div key={'det-usr-ret-' + (r.returnCode || r.returnOrderId || r.returnId || r.id)} className="flex items-center justify-between rounded bg-white px-3 py-1.5 text-xs dark:bg-[#1a1a1a]">
                                   <div className="flex items-center gap-2">
-                                    <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${isRefund ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`}>
-                                      {isRefund ? 'Trả' : 'Đổi'}
+                                    <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${cls.badge}`}>
+                                      {cls.label}
                                     </span>
                                     <span className="font-mono text-slate-500">{r.returnCode || r.returnOrderId || r.returnId || r.id || ''}</span>
                                     <span className="text-slate-400">{r.customerName || 'Khách lẻ'}</span>
                                   </div>
-                                  <span className={`font-bold ${isRefund ? 'text-red-600' : ''}`}>
-                                    {isRefund && (r.refundAmount || r.refund_amount || 0) > 0 ? `-${formatCurrency(r.refundAmount || r.refund_amount || 0)}` : ''}
-                                  </span>
+                                  {cls.signed !== 0 && (
+                                    <span className={`font-bold ${cls.signed < 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                      {cls.signed < 0 ? '-' : '+'}{formatCurrency(Math.abs(cls.signed))}
+                                    </span>
+                                  )}
                                 </div>
                               );
                             })}
@@ -1962,6 +2102,10 @@ export const ShiftManagement = () => {
                         createdAt: r.createdAt || r.created_at || '',
                         amount: parseFloat(r.refundAmount || r.refund_amount || 0),
                         cashier: r.userName || r.cashier || r.processedBy || '',
+                        returnType: rType,
+                        deltaAmount: r.deltaAmount ?? r.delta_amount ?? 0,
+                        payAmount: r.payAmount ?? r.pay_amount ?? 0,
+                        refundAmountCustomer: r.refundAmountCustomer ?? r.refund_amount_customer ?? 0,
                       };
                     });
                     const sales = selectedShiftOrders.map((o) => ({
@@ -1975,6 +2119,8 @@ export const ShiftManagement = () => {
                       amount: o.totalAmount,
                       paymentMethod: o.paymentMethod,
                       cashier: o.cashier || '',
+                      cashReceived: o.cashReceived,
+                      changeAmount: o.changeAmount,
                     }));
                     return [...sales, ...returns]
                       .sort((a, b) => b._time - a._time)
@@ -2022,26 +2168,34 @@ export const ShiftManagement = () => {
                                   </span>
                                 )}
                               </div>
-                              <div className="flex shrink-0 items-center gap-2">
-                                <span className="text-xs font-bold text-green-600">
-                                  +{formatCurrency(act.amount)}
-                                </span>
-                                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
-                                  {act.paymentMethod === 'CASH' || act.paymentMethod === 'Cash' || act.paymentMethod === 'Tiền mặt'
-                                    ? 'Tiền mặt'
-                                    : act.paymentMethod === 'TRANSFER' || act.paymentMethod === 'Transfer' || act.paymentMethod === 'Chuyển khoản'
-                                      ? 'CK'
-                                      : act.paymentMethod === 'CARD' || act.paymentMethod === 'Card' || act.paymentMethod === 'Thẻ'
-                                        ? 'Thẻ'
-                                        : act.paymentMethod === 'COMBINED' || act.paymentMethod === 'Combined' || act.paymentMethod === 'Kết hợp' || (act.paymentMethod && act.paymentMethod.startsWith('['))
-                                          ? 'Kết hợp'
-                                          : act.paymentMethod || '-'}
-                                </span>
+                              <div className="flex shrink-0 flex-col items-end gap-0.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-bold text-green-600">
+                                    +{formatCurrency(act.amount)}
+                                  </span>
+                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                                    {act.paymentMethod === 'CASH' || act.paymentMethod === 'Cash' || act.paymentMethod === 'Tiền mặt'
+                                      ? 'Tiền mặt'
+                                      : act.paymentMethod === 'TRANSFER' || act.paymentMethod === 'Transfer' || act.paymentMethod === 'Chuyển khoản'
+                                        ? 'CK'
+                                        : act.paymentMethod === 'CARD' || act.paymentMethod === 'Card' || act.paymentMethod === 'Thẻ'
+                                          ? 'Thẻ'
+                                          : act.paymentMethod === 'COMBINED' || act.paymentMethod === 'Combined' || act.paymentMethod === 'Kết hợp' || (act.paymentMethod && act.paymentMethod.startsWith('['))
+                                            ? 'Kết hợp'
+                                            : act.paymentMethod || '-'}
+                                  </span>
+                                </div>
+                                {act.cashReceived > 0 && act.changeAmount > 0 && (
+                                  <span className="text-[10px] text-slate-400">
+                                    Khách đưa: {formatCurrency(act.cashReceived)} - Thừa: {formatCurrency(act.changeAmount)}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           );
                         }
-                        const isRefund = act._type === 'refund';
+                        const cls = classifyReturn(act);
+                        const isRefund = cls.isRefund;
                         return (
                           <div
                             key={'detail-ret-' + act.id}
@@ -2085,9 +2239,9 @@ export const ShiftManagement = () => {
                                 {act.code}
                               </span>
                               <span
-                                className={`rounded px-1 py-0.5 text-[9px] font-semibold ${isRefund ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`}
+                                className={`rounded px-1 py-0.5 text-[9px] font-semibold ${cls.badge}`}
                               >
-                                {isRefund ? 'Trả' : 'Đổi'}
+                                {cls.label}
                               </span>
                               <span className="shrink-0 text-xs text-slate-400 dark:text-[#808080]">
                                 {new Date(act.createdAt).toLocaleTimeString('vi-VN', {
@@ -2105,11 +2259,13 @@ export const ShiftManagement = () => {
                               )}
                             </div>
                             <div className="flex shrink-0 items-center gap-2">
-                              <span
-                                className={`text-xs font-bold ${isRefund ? 'text-red-600' : ''}`}
-                              >
-                                {isRefund && act.amount > 0 ? `-${formatCurrency(act.amount)}` : ''}
-                              </span>
+                              {cls.signed !== 0 && (
+                                <span
+                                  className={`text-xs font-bold ${cls.signed < 0 ? 'text-red-600' : 'text-green-600'}`}
+                                >
+                                  {cls.signed < 0 ? '-' : '+'}{formatCurrency(Math.abs(cls.signed))}
+                                </span>
+                              )}
                             </div>
                           </div>
                         );
