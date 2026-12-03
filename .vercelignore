@@ -1,0 +1,7 @@
+# Chan CLI upload file .env local len Vercel build (vercel deploy khong theo .gitignore).
+# .env.production duoc PHEP upload (chi chua URL backend cong khai, duoc git track).
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
