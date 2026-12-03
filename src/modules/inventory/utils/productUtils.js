@@ -135,6 +135,25 @@ export const buildSpecification = (form) => {
   return unit ? `${sizeText} ${unit}` : sizeText;
 };
 
+// shortcut: bảng product_conversion_units chỉ có hệ số so với đơn vị cơ bản, nên quy đổi chuỗi
+// (thùng -> bịch -> cái) bị dẹt về cái khi lưu; nâng cấp khi thêm cột convert_from.
+const toBaseRate = (units, baseName, name, visited = new Set()) => {
+  if (!name || name === baseName) return name ? 1 : null;
+  const unit = (units || []).find((u) => u.name === name);
+  if (!unit || visited.has(name)) return null;
+  visited.add(name);
+  const parent = toBaseRate(units, baseName, unit.convertFrom || baseName, visited);
+  return parent == null ? null : (Number(unit.rate || unit.convertValue) || 0) * parent;
+};
+
+const buildConversionUnits = (form) =>
+  (form.conversionUnits || []).map((u) => ({
+    name: u.name || '',
+    rate: toBaseRate(form.conversionUnits, form.baseUnit?.name, u.name) ?? (Number(u.rate) || 1),
+    price: Number(u.price) || 0,
+    directSale: u.directSale !== false,
+  }));
+
 // Chuẩn hóa Payload CREATE (ProductUpsertDto - camelCase chuẩn)
 export const createProductPayload = (form) => {
   const rawCode = form.productCode || form.id;
@@ -174,12 +193,7 @@ export const createProductPayload = (form) => {
       name: a.name || '',
       value: a.value || '',
     })),
-  conversionUnits: (form.conversionUnits || []).map((u) => ({
-    name: u.name || '',
-    rate: Number(u.rate) || 1,
-    price: Number(u.price) || 0,
-    directSale: u.directSale !== false,
-  })),
+  conversionUnits: buildConversionUnits(form),
   isActive: form.productStatus !== 'inactive' && form.status !== 'inactive' && form.isActive !== false,
   };
 };
@@ -221,12 +235,7 @@ export const updateProductPayload = (form) => {
         name: a.name || '',
         value: a.value || '',
       })),
-    conversionUnits: (form.conversionUnits || []).map((u) => ({
-      name: u.name || '',
-      rate: Number(u.rate) || 1,
-      price: Number(u.price) || 0,
-      directSale: u.directSale !== false,
-    })),
+    conversionUnits: buildConversionUnits(form),
     isActive: form.productStatus !== 'inactive' && form.status !== 'inactive' && form.isActive !== false,
     directSale: form.directSale !== false,
   };

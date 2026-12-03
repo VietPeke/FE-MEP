@@ -61,12 +61,13 @@ const mapOrder = (o) => ({
     productCode: item.productCode || '',
     productName: item.productName || item.name || '',
     quantity: item.quantity || 0,
+    unit: item.selectedUnit || item.unit || item.baseUnit || '',
     unitPrice: parseFloat(item.unitPrice || item.price || 0),
     price: parseFloat(item.unitPrice || item.price || 0),
   })),
   itemCount: (o.items || o.lineItems || []).length || o.itemCount || 0,
   subtotal: parseFloat(o.subtotal || 0),
-  discount: parseFloat(o.discount || 0),
+  discount: parseFloat(o.discountAmount ?? o.DiscountAmount ?? o.discount ?? 0),
   totalAmount: parseFloat(o.totalAmount || o.total || 0),
   paymentMethod: o.paymentMethod || o.paymentType || '',
   userName: o.userName || o.cashier || o.createdBy || '-',
@@ -385,7 +386,9 @@ const OrderList = () => {
                     {(selectedOrder.items || []).map((item, i) => (
                       <tr key={i} className="transition-colors hover:bg-slate-50/50 dark:hover:bg-[#272727]/50">
                         <td className="px-4 py-3 font-medium text-slate-700 dark:text-[#b3b3b3]">{item.productName || 'SP'}</td>
-                        <td className="px-4 py-3 text-center text-slate-600 dark:text-[#999999]">{item.quantity}</td>
+                        <td className="px-4 py-3 text-center text-slate-600 dark:text-[#999999]">
+                          {item.quantity} {item.unit}
+                        </td>
                         <td className="px-4 py-3 text-right text-slate-600 dark:text-[#999999]">{formatCurrency(item.unitPrice)}</td>
                         <td className="px-4 py-3 text-right font-semibold text-slate-800 dark:text-[#e5e5e5]">{formatCurrency(item.unitPrice * item.quantity)}</td>
                       </tr>

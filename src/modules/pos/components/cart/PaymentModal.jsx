@@ -121,11 +121,17 @@ const PaymentModal = ({
                       onChange={(e) => onLineChange(line.id, 'method', e.target.value)}
                       className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium focus:border-[#004785] focus:outline-none dark:border-[#333333] dark:bg-[#1a1a1a]"
                     >
-                      {allMethods.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.icon} {m.name}
-                        </option>
-                      ))}
+                      {allMethods.map((m) => {
+                        const usedByOtherLine = payLines.some(
+                          (l) => l.id !== line.id && l.method === m.id
+                        );
+                        return (
+                          <option key={m.id} value={m.id} disabled={usedByOtherLine}>
+                            {m.icon} {m.name}
+                            {usedByOtherLine ? ' (đã chọn)' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   ) : (
                     <div className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-800 dark:bg-[#272727] dark:text-[#e5e5e5]">

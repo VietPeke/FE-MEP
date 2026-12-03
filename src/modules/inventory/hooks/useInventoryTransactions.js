@@ -34,13 +34,19 @@ const normalizeTransaction = (item, type) => {
         item?.partyName ||
         'Khách hàng lẻ',
     itemCount: item?.items?.length || 0,
+    ticketType: item?.ticketType || item?.TicketType || '',
+    subTotalAmount: Number(item?.subTotalAmount ?? item?.SubTotalAmount ?? 0),
+    discountPercent: Number(item?.discountPercent ?? item?.DiscountPercent ?? 0),
+    discountAmount: Number(item?.discountAmount ?? item?.DiscountAmount ?? 0),
     totalQuantity: item?.items?.reduce((sum, i) => sum + Number(i.quantity || 0), 0) || 0,
     totalAmount:
+      Number(item?.totalAmount ?? item?.TotalAmount ?? 0) ||
       item?.items?.reduce((sum, i) => {
         const qty = Number(i.quantity || i.discrepancy || 0);
         const price = Number(i.unitPrice ?? i.costPrice ?? 0);
         return sum + qty * price;
-      }, 0) || 0,
+      }, 0) ||
+      0,
     createdByName: item?.userName || item?.createdByName || '-',
     status: item?.status || INVENTORY_STATUS.DRAFT,
     note: item?.note || item?.reason || '',
@@ -51,6 +57,8 @@ const normalizeTransaction = (item, type) => {
       unit: i?.unit || i?.unitName || 'Cái',
       quantity: Number(i?.quantity || i?.discrepancy || 0),
       costPrice: Number(i?.unitPrice ?? i?.costPrice ?? 0),
+      // Giá bán trước chiết khấu theo đơn vị cơ bản (phiếu xuất bán lấy từ hoá đơn)
+      grossUnitPrice: Number(i?.grossUnitPrice ?? i?.GrossUnitPrice ?? 0),
     })),
   };
 };

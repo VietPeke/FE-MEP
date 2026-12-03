@@ -15,6 +15,7 @@ import { formatDate } from '../../../shared/utils/formatDate';
 import { getOrders, getInvoice, getReturns, getPosProducts } from '../services/posService';
 import { getInvoiceTemplate } from '../../owner/services/printTemplateService';
 import Icon from '../../../shared/components/Icon';
+import DraftPreviewModal from '../components/order/DraftPreviewModal';
 
 const VN_TZ = 'Asia/Ho_Chi_Minh';
 const formatDateTimeVN = (date) => formatDate(date, 'DD/MM/YYYY HH:mm', { timeZone: VN_TZ });
@@ -202,6 +203,7 @@ const OrderHistory = () => {
   const [orders, setOrders] = useState([]);
   const [returnsData, setReturnsData] = useState([]); // danh sách hoàn trả để tính net revenue
   const [draftToDelete, setDraftToDelete] = useState(null);
+  const [draftToPrint, setDraftToPrint] = useState(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
   const [search, setSearch] = useState('');
@@ -321,6 +323,7 @@ const OrderHistory = () => {
     const shopName = tpl.branchName || 'MEP SYSTEM';
     const shopAddress = tpl.branchAddress || '12 Nguyễn Văn Bảo, P.4, Gò Vấp, TP.HCM';
     const shopPhone = tpl.phone || '028.3999.8888';
+    // eslint-disable-next-line no-unused-vars
     const shopTaxCode = tpl.taxCode || '0312345678';
     const thankYou = tpl.thankYouMessage || 'Cảm ơn quý khách!';
     const paperSize = tpl.paperSize === 'K58' ? '58mm' : '80mm';
@@ -352,11 +355,13 @@ const OrderHistory = () => {
       ? payLines.map((pl) => `<div class="flex-between"><span>${translatePayment(pl.method)}</span><span>${formatCurrency(pl.amount)}</span></div>`).join('')
       : '';
 
+    const cleanUnit = (name) => name ? name.replace(/^[\d]+\s+/g, '').trim() : '';
     const itemsHtml = (order.items || [])
       .map((item) => `
       <tr>
         <td class="text-left">${item.productName || item.name || 'SP'}</td>
-        <td class="text-center">${item.quantity || 0} ${item.displayUnit || item.selectedUnit || item.unit || ''} x ${formatCurrency(item.unitPrice || item.price || 0)}</td>
+        <td class="text-center">${item.quantity || 0}</td>
+        <td class="text-center">${cleanUnit(item.displayUnit || item.selectedUnit || item.unit || '')}</td>
         <td class="text-right">${formatCurrency((item.unitPrice || item.price || 0) * (item.quantity || 0))}</td>
       </tr>`)
       .join('');
@@ -390,6 +395,8 @@ const OrderHistory = () => {
   th,td{padding:3px 0;vertical-align:top}
   th{font-size:11px;font-weight:700;text-transform:uppercase;border-bottom:1px dashed #000}
   th.w40{width:42%}
+  th.w10{width:10%}
+  th.w15{width:15%}
   th.w30{width:30%}
   th.w28{width:28%}
   @media print{
@@ -405,7 +412,7 @@ const OrderHistory = () => {
   ${showLogo ? `<img src="${logoUrl}" alt="logo" style="max-height:44px;margin-bottom:3px" />` : ''}
   ${showBranchInfo ? `<div class="bold fs-lg">${shopName}</div>
   <div>${shopAddress}</div>
-  <div class="fs-sm">ĐT: ${shopPhone} &bull; MST: ${shopTaxCode}</div>` : `<div class="bold fs-lg">${shopName}</div>`}
+  <div class="fs-sm">ĐT: ${shopPhone}</div>` : `<div class="bold fs-lg">${shopName}</div>`}
 </div>
 <hr>
 <div class="text-center">
@@ -416,7 +423,7 @@ const OrderHistory = () => {
 </div>
 <hr>
 ${showCashierName && (order.cashier || order.userName) ? `<div class="flex-between"><span>Thu ngân:</span><span class="bold">${order.cashier || order.userName}</span></div><hr>` : ''}
-${itemsHtml ? `<table><thead><tr><th class="text-left w40">MẶT HÀNG</th><th class="text-center w30">SL x GIÁ</th><th class="text-right w28">T.TIỀN</th></tr></thead><tbody>${itemsHtml}</tbody></table><hr>` : ''}
+${itemsHtml ? `<table><thead><tr><th class="text-left w40">MẶT HÀNG</th><th class="text-center w10">SL</th><th class="text-center w15">ĐVT</th><th class="text-right w28">T.TIỀN</th></tr></thead><tbody>${itemsHtml}</tbody></table><hr>` : ''}
 <div class="flex-between"><span>Tạm tính</span><span>${formatCurrency(order.subtotal)}</span></div>
 ${order.discount > 0 ? `<div class="flex-between"><span style="color:#c62828;">Giảm giá</span><span style="color:#c62828;">-${formatCurrency(order.discount)}</span></div>` : ''}
 <div class="flex-between bold fs-lg"><span>TỔNG CỘNG</span><span>${formatCurrency(order.total)}</span></div>
@@ -795,6 +802,14 @@ ${order.change > 0 ? `<div class="flex-between"><span style="color:#e65100;">Ti�
                     </div>
                     <div className="flex items-center gap-2">
                       <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setDraftToPrint(d)}
+                        title="In nháp"
+                      >
+                        In
+                      </Button>
+                      <Button
                         variant="primary"
                         size="sm"
                         onClick={() => navigate('/pos', { state: { draft: d } })}
@@ -1157,6 +1172,12 @@ ${order.change > 0 ? `<div class="flex-between"><span style="color:#e65100;">Ti�
           </div>
         </Modal>
       )}
+
+      <DraftPreviewModal
+        isOpen={!!draftToPrint}
+        onClose={() => setDraftToPrint(null)}
+        draft={draftToPrint}
+      />
     </div>
   );
 };

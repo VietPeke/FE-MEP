@@ -79,6 +79,35 @@ export const TransactionDetailDrawer = ({ isOpen, onClose, transaction, loading 
     }, 0) || 0;
   const isReturn =
     transaction?.ticketType === 'CUSTOMER_RETURN' || transaction?.ticketType === 'RETURN_SUPPLIER';
+  // Phiếu xuất bán: đơn giá trên phiếu là NET, % chiết khấu lấy từ hoá đơn (đồng bộ với trang Xuất kho)
+  const isSaleTicket = transaction?.type === 'OUTWARD' && transaction?.ticketType === 'SALE';
+  const discountPct = Number(transaction?.discountPercent || 0);
+  const rowMoney = (item) => {
+    const qty = Number(item.quantity || 0);
+    const storedUnit = Number(item.costPrice || 0);
+    const grossUnit =
+      isSaleTicket && Number(item.grossUnitPrice || 0) > 0
+        ? Number(item.grossUnitPrice)
+        : storedUnit;
+    const gross = Math.round(qty * grossUnit);
+    const net = isSaleTicket && discountPct > 0 ? Math.round(gross * (1 - discountPct / 100)) : gross;
+    return { grossUnit, gross, net };
+  };
+  const saleTotals = (transaction?.items || []).reduce(
+    (acc, item) => {
+      const row = rowMoney(item);
+      return { gross: acc.gross + row.gross, net: acc.net + row.net };
+    },
+    { gross: 0, net: 0 }
+  );
+  const grossTotal = isSaleTicket
+    ? saleTotals.gross
+    : Number(transaction?.subTotalAmount || 0) || totalAmount;
+  const finalTotal = isSaleTicket
+    ? saleTotals.net
+    : Number(transaction?.totalAmount || 0) || totalAmount;
+  // Chiết khấu chỉ tồn tại ở phiếu xuất bán (lấy từ hoá đơn); nhập kho không có chiết khấu
+  const appliedDiscount = isSaleTicket ? Math.max(0, grossTotal - finalTotal) : 0;
   const isExchange = (transaction?.reason || transaction?.note || '')
     .toLowerCase()
     .includes('doi hang');
@@ -417,28 +446,33 @@ export const TransactionDetailDrawer = ({ isOpen, onClose, transaction, loading 
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 bg-white text-left text-xs text-slate-500 dark:border-b-[#333333] dark:bg-[#0f0f0f] dark:text-[#999999]">
-                        <th className="px-4 py-3 font-medium">STT</th>
-                        <th className="px-4 py-3 font-medium">Ảnh</th>
-                        <th className="px-4 py-3 font-medium">Mã SP</th>
-                        <th className="px-4 py-3 font-medium">Tên sản phẩm</th>
-                        <th className="px-4 py-3 text-right font-medium">ĐVT</th>
-                        <th className="px-4 py-3 text-right font-medium">SL</th>
-                        {!isReturn && <th className="px-4 py-3 text-right font-medium">Đơn giá</th>}
+                        <th className="px-2 py-3 font-medium">STT</th>
+                        <th className="px-2 py-3 font-medium">Ảnh</th>
+                        <th className="px-2 py-3 font-medium">Mã SP</th>
+                        <th className="px-2 py-3 font-medium">Tên sản phẩm</th>
+                        <th className="px-2 py-3 text-right font-medium">ĐVT</th>
+                        <th className="px-2 py-3 text-right font-medium">SL</th>
+                        {!isReturn && <th className="px-2 py-3 text-right font-medium">Đơn giá</th>}
+                        {isSaleTicket && (
+                          <th className="px-2 py-3 text-right font-medium">% CK</th>
+                        )}
                         {!isReturn && (
-                          <th className="px-4 py-3 text-right font-medium">Thành tiền</th>
+                          <th className="px-2 py-3 text-right font-medium">Thành tiền</th>
                         )}
                       </tr>
                     </thead>
                     <tbody>
-                      {transaction.items?.map((item, index) => (
+                      {transaction.items?.map((item, index) => {
+                        const row = rowMoney(item);
+                        return (
                         <tr
                           key={item.id || index}
                           className="border-b border-slate-100 dark:border-b-[#333333]"
                         >
-                          <td className="px-4 py-3 text-slate-500 dark:text-[#999999]">
+                          <td className="px-2 py-3 text-slate-500 dark:text-[#999999]">
                             {index + 1}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-2 py-3">
                             {item.imageUrl ? (
                               <img
                                 src={item.imageUrl}
@@ -455,35 +489,49 @@ export const TransactionDetailDrawer = ({ isOpen, onClose, transaction, loading 
                               </div>
                             )}
                           </td>
-                          <td className="px-4 py-3 font-mono text-slate-700 dark:text-[#b3b3b3]">
+                          <td className="max-w-[90px] truncate px-2 py-3 font-mono text-slate-700 dark:text-[#b3b3b3]" title={item.productCode || ''}>
                             {item.productCode || '-'}
                           </td>
-                          <td className="px-4 py-3 font-medium text-slate-900 dark:text-[#e5e5e5]">
+                          <td className="px-2 py-3 font-medium text-slate-900 dark:text-[#e5e5e5]">
                             {item.productName || '-'}
                           </td>
-                          <td className="px-4 py-3 text-right text-slate-600 dark:text-[#999999]">
+                          <td className="px-2 py-3 text-right text-slate-600 dark:text-[#999999]">
                             {item.unit || item.Unit || item.unitName || item.UnitName || '-'}
                           </td>
-                          <td className="px-4 py-3 text-right font-medium text-slate-900 dark:text-[#e5e5e5]">
+                          <td className="px-2 py-3 text-right font-medium text-slate-900 dark:text-[#e5e5e5]">
                             {Number(item.quantity || 0).toLocaleString('vi-VN')}
                           </td>
                           {!isReturn && (
-                            <td className="px-4 py-3 text-right text-slate-600 dark:text-[#999999]">
-                              {formatCurrency(item.costPrice || item.unitPrice || 0)}
+                            <td className="px-2 py-3 text-right text-slate-600 dark:text-[#999999]">
+                              {formatCurrency(isSaleTicket ? row.grossUnit : item.costPrice || item.unitPrice || 0)}
+                            </td>
+                          )}
+                          {isSaleTicket && (
+                            <td className="px-2 py-3 text-right">
+                              {discountPct > 0 ? (
+                                <span className="whitespace-nowrap font-semibold text-amber-600 dark:text-amber-400">
+                                  -{discountPct}%
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">---</span>
+                              )}
                             </td>
                           )}
                           {!isReturn && (
-                            <td className="px-4 py-3 text-right font-medium text-slate-900 dark:text-[#e5e5e5]">
+                            <td className="px-2 py-3 text-right font-medium text-slate-900 dark:text-[#e5e5e5]">
                               {formatCurrency(
-                                item.totalPrice !== undefined && item.totalPrice !== null
-                                  ? Number(item.totalPrice)
-                                  : Number(item.quantity || 0) *
-                                      Number(item.costPrice || item.unitPrice || 0)
+                                isSaleTicket
+                                  ? row.net
+                                  : item.totalPrice !== undefined && item.totalPrice !== null
+                                    ? Number(item.totalPrice)
+                                    : Number(item.quantity || 0) *
+                                        Number(item.costPrice || item.unitPrice || 0)
                               )}
                             </td>
                           )}
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -534,26 +582,29 @@ export const TransactionDetailDrawer = ({ isOpen, onClose, transaction, loading 
                           </>
                         ) : (
                           <div className="flex flex-col items-end gap-1">
-                            {transaction?.discountAmount > 0 && (
+                            {appliedDiscount > 0 && (
                               <div className="flex w-full items-center justify-end gap-6 text-sm text-slate-600 dark:text-[#b3b3b3]">
-                                <span>Tiền gốc:</span>
-                                <span className="font-medium line-through">
-                                  {formatCurrency((transaction?.totalAmount || totalAmount) + transaction.discountAmount)}
-                                </span>
+                                <span>Thành tiền trước chiết khấu:</span>
+                                <span className="font-medium">{formatCurrency(grossTotal)}</span>
                               </div>
                             )}
-                            {transaction?.discountAmount > 0 && (
+                            {appliedDiscount > 0 && (
                               <div className="flex w-full items-center justify-end gap-6 text-sm text-red-500">
-                                <span>Chiết khấu:</span>
-                                <span className="font-semibold">
-                                  -{formatCurrency(transaction.discountAmount)}
+                                <span>Chiết khấu đã áp dụng:</span>
+                                <span className="whitespace-nowrap font-semibold">
+                                  {discountPct > 0 && `${discountPct}% `}
+                                  (-{formatCurrency(appliedDiscount)})
                                 </span>
                               </div>
                             )}
                             <div className="flex w-full items-center justify-end gap-6 mt-1">
-                              <span className="text-xs text-slate-500 dark:text-[#999999]">Tổng thanh toán</span>
+                              <span className="text-xs text-slate-500 dark:text-[#999999]">
+                                {appliedDiscount > 0
+                                  ? 'Thành tiền sau chiết khấu'
+                                  : 'Tổng thanh toán'}
+                              </span>
                               <span className="text-2xl font-bold text-emerald-600">
-                                {formatCurrency(transaction?.totalAmount !== undefined && transaction?.totalAmount !== null ? transaction.totalAmount : totalAmount)}
+                                {formatCurrency(finalTotal)}
                               </span>
                             </div>
                           </div>

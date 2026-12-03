@@ -107,4 +107,3 @@ const AssignRoleModal = ({ isOpen, onClose, onSave, roles, user }) => {
 };
 
 export default AssignRoleModal;
- 

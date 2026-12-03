@@ -13,6 +13,7 @@
     "axios": "^1.18.1",
     "exceljs": "^4.4.0",
     "file-saver": "^2.0.5",
+    "html5-qrcode": "^2.3.8",
     "lucide-react": "^1.14.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
@@ -27,11 +28,12 @@
     "xlsx": "^0.18.5"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
+    "start": "craco start",
+    "build": "craco build",
+    "test": "craco test",
     "eject": "react-scripts eject",
-    "prepare": "husky"
+    "prepare": "husky",
+    "postinstall": "node scripts/strip-sourcemaps.js"
   },
   "eslintConfig": {
     "extends": [
@@ -52,6 +54,7 @@
     ]
   },
   "devDependencies": {
+    "@craco/craco": "^7.1.0",
     "autoprefixer": "^10.5.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.0.2",
@@ -61,7 +64,11 @@
     "tailwindcss": "^3.4.4"
   },
   "lint-staged": {
-    "src/**/*.{js,jsx,ts,tsx,json,css,md}": [
+    "src/**/*.{js,jsx,ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "src/**/*.{json,css,md}": [
       "prettier --write"
     ]
   }

@@ -7,6 +7,9 @@ import { useState, useCallback, useEffect } from 'react';
 
 const CART_STORAGE_KEY = 'pos_cart_items';
 
+/** Helper: trim tiền tố số ở đầu tên đơn vị (VD: "1 Bộ" → "Bộ", "2 Thùng" → "Thùng") */
+const trimUnitPrefix = (name) => name ? name.replace(/^[\d]+\s+/g, '').trim() : '';
+
 /**
  * Helper: Tính productId gốc từ item.id (cắt phần "-unitName" nếu có)
  */
@@ -66,12 +69,13 @@ export const usePosCart = (initialItems = []) => {
       const price = selectedUnit?.price ?? product.price;
 
       // Tạo displayUnit string
-      const baseUnit = product.unit || 'Cái';
+      const baseUnit = trimUnitPrefix(product.unit || 'Cái');
+      const cleanedUnitName = trimUnitPrefix(unitName);
       let displayUnit;
-      if (convertValue === 1) displayUnit = unitName;
+      if (convertValue === 1) displayUnit = cleanedUnitName;
       else if (convertValue >= 1)
-        displayUnit = `${unitName} (×${convertValue})`; // Thùng (×12)
-      else displayUnit = `${unitName} (1/${Math.round(1 / convertValue)} ${baseUnit})`; // Mét (1/100 Cuộn)
+        displayUnit = `${cleanedUnitName} (×${convertValue})`;
+      else displayUnit = `${cleanedUnitName} (1/${Math.round(1 / convertValue)} ${baseUnit})`;
 
       // Lấy sellableQuantity (tồn khả dụng bán = tổng tồn - warranty)
       const baseStock = product.stock ?? product.availableStock ?? 0;
@@ -102,7 +106,7 @@ export const usePosCart = (initialItems = []) => {
           id: itemId,
           quantity: 1,
           price, // Giá theo đơn vị đã chọn
-          selectedUnit: unitName,
+          selectedUnit: cleanedUnitName,
           convertValue,
           displayUnit,
           baseUnit,
@@ -126,8 +130,9 @@ export const usePosCart = (initialItems = []) => {
       const unitName = selectedUnit?.name || product.unit || 'Cái';
       const convertValue = selectedUnit?.convertValue || 1;
       const price = selectedUnit?.price ?? product.price;
-      const baseUnit = product.unit || 'Cái';
+      const baseUnit = trimUnitPrefix(product.unit || 'Cái');
       const baseStock = product.stock ?? product.availableStock ?? 0;
+      const cleanedUnitName = trimUnitPrefix(unitName);
 
       if (existed) {
         // Nếu đã tồn tại, cập nhật quantity về giá trị mới (thay vì cộng dồn)
@@ -141,9 +146,9 @@ export const usePosCart = (initialItems = []) => {
 
       // Tạo mới với quantity được chỉ định
       let displayUnit;
-      if (convertValue === 1) displayUnit = unitName;
-      else if (convertValue >= 1) displayUnit = `${unitName} (×${convertValue})`;
-      else displayUnit = `${unitName} (1/${Math.round(1 / convertValue)} ${baseUnit})`;
+      if (convertValue === 1) displayUnit = cleanedUnitName;
+      else if (convertValue >= 1) displayUnit = `${cleanedUnitName} (×${convertValue})`;
+      else displayUnit = `${cleanedUnitName} (1/${Math.round(1 / convertValue)} ${baseUnit})`;
 
       return [
         ...prev,
@@ -153,7 +158,7 @@ export const usePosCart = (initialItems = []) => {
           id: itemId,
           quantity: quantity,
           price,
-          selectedUnit: unitName,
+          selectedUnit: cleanedUnitName,
           convertValue,
           displayUnit,
           baseUnit,
@@ -191,9 +196,14 @@ export const usePosCart = (initialItems = []) => {
       const maxQty = Math.floor(remainingStock / convertValue);
 
       return prev
-        .map((it) =>
-          it.id === id ? { ...it, quantity: Math.max(1, Math.min(maxQty, newQty)) } : it
-        )
+        .map((it) => {
+          if (it.id === id) {
+            const updated = { ...it, quantity: Math.max(1, Math.min(maxQty, newQty)) };
+            delete updated.customTotal;
+            return updated;
+          }
+          return it;
+        })
         .filter((it) => it.quantity > 0);
     });
   }, []);
@@ -228,9 +238,14 @@ export const usePosCart = (initialItems = []) => {
       const maxQty = Math.floor(remainingStock / convertValue);
 
       return prev
-        .map((it) =>
-          it.id === id ? { ...it, quantity: Math.max(1, Math.min(maxQty, newQty)) } : it
-        )
+        .map((it) => {
+          if (it.id === id) {
+            const updated = { ...it, quantity: Math.max(1, Math.min(maxQty, newQty)) };
+            delete updated.customTotal;
+            return updated;
+          }
+          return it;
+        })
         .filter((it) => it.quantity > 0);
     });
   }, []);
@@ -259,6 +274,34 @@ export const usePosCart = (initialItems = []) => {
       }))
     );
     localStorage.removeItem(CART_STORAGE_KEY);
+  }, []);
+
+  // Listen for discount/total changes triggered from PosCartPanel UI
+  useEffect(() => {
+    const handleDiscountChange = (e) => {
+      setCart((prev) =>
+        prev.map((item) => {
+          if (item.id !== e.detail.itemId) return item;
+          const updated = { ...item };
+
+          // Always update discount percent
+          if (e.detail.discountPercent != null) {
+            updated.discountPercent = e.detail.discountPercent;
+          }
+
+          // ALWAYS persist customTotal when sent by UI (covers both Total input AND Discount input cases)
+          if (e.detail.customTotal > 0) {
+            updated.customTotal = e.detail.customTotal;
+          } else if (e.detail.customTotal === 0 || e.detail.customTotal == null) {
+            delete updated.customTotal;
+          }
+
+          return updated;
+        })
+      );
+    };
+    window.addEventListener('cart:discount', handleDiscountChange);
+    return () => window.removeEventListener('cart:discount', handleDiscountChange);
   }, []);
 
   /**
@@ -311,7 +354,15 @@ export const usePosCart = (initialItems = []) => {
     });
   }, []);
 
-  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = cart.reduce((sum, item) => {
+    // Use customTotal if user explicitly changed "Thành tiền", otherwise calculate normally
+    if (item.customTotal != null && item.customTotal > 0) {
+      return sum + item.customTotal;
+    }
+    const lineTotal = item.price * item.quantity;
+    const discountPercent = item.discountPercent || 0;
+    return sum + lineTotal * (1 - discountPercent / 100);
+  }, 0);
   const discount = 0; // Voucher removed; tier discount applied separately in PaymentModal
   const total = subtotal;
 

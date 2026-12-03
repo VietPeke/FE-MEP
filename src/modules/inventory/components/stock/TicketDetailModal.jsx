@@ -293,6 +293,25 @@ export const TicketDetailModal = ({
   // - COMPLETED: chi Owner hoac nguoi co quyen xoa
   const isCreator = detail?.userId && user?.userId && detail.userId === user.userId;
   const isOwner = (user?.roles || []).some((r) => (r || '').toLowerCase() === 'owner');
+  // Phiếu xuất bán: giá trên phiếu là giá NET, % chiết khấu lấy từ hoá đơn tương ứng
+  const isSaleTicket = type === 'OUTWARD' && detail?.ticketType === 'SALE';
+  const discountPercentValue = Number(detail?.discountPercent || 0);
+  // Tiền của 1 dòng: gross = trước chiết khấu, net = sau chiết khấu.
+  // grossUnitPrice (từ hoá đơn) giúp phiếu cũ đã ghi sai đơn giá vẫn hiển thị đúng.
+  const rowMoney = (it) => {
+    const qty = Number(it.quantity || 0);
+    const storedUnit = Number(it.unitPrice ?? it.UnitPrice ?? it.costPrice ?? it.CostPrice ?? 0);
+    const grossUnit =
+      isSaleTicket && Number(it.grossUnitPrice || 0) > 0 ? Number(it.grossUnitPrice) : storedUnit;
+    const storedLine = Number(it.totalPrice ?? 0);
+    const gross =
+      !isSaleTicket && storedLine > 0 ? storedLine : Math.round(qty * grossUnit);
+    const net =
+      isSaleTicket && discountPercentValue > 0
+        ? Math.round(gross * (1 - discountPercentValue / 100))
+        : gross;
+    return { grossUnit, gross, net };
+  };
   const canCancel =
     (isPending && (isCreator || permCanCancel || isOwner)) ||
     (isCompleted && (permCanCancel || isOwner));
@@ -566,6 +585,11 @@ export const TicketDetailModal = ({
                           <th className="px-3 py-3 text-right">Đơn giá nhập</th>
                         )}
                         {type === 'OUTWARD' && <th className="px-3 py-3 text-right">Đơn giá</th>}
+                        {isSaleTicket && (
+                          <th className="px-3 py-3 text-right text-amber-600 dark:text-amber-400">
+                            % chiết khấu
+                          </th>
+                        )}
                         {isCompleted && !hasInwardRef && (
                           <th className="px-3 py-3 text-right text-slate-500 dark:text-[#999999]">
                             Tồn trước
@@ -595,7 +619,7 @@ export const TicketDetailModal = ({
                       {!detail.items || detail.items.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={8}
+                            colSpan={isSaleTicket ? 9 : 8}
                             className="py-6 text-center text-slate-400 dark:text-[#808080]"
                           >
                             Không có sản phẩm nào
@@ -637,9 +661,11 @@ export const TicketDetailModal = ({
                               item.CostPrice ??
                               0
                           );
-                          const itemTotal = Number(
-                            item.totalPrice ?? (isConversion ? saleQty * outPrice : qty * outPrice)
-                          );
+                          const row = rowMoney(item);
+                          const displayUnitPrice = isSaleTicket ? row.grossUnit : outPrice;
+                          const itemGross = row.gross;
+                          const itemTotal = row.net;
+                          const itemDiscountAmount = itemGross - itemTotal;
                           const displayUnit =
                             item.selectedUnit ||
                             item.unitName ||
@@ -671,7 +697,23 @@ export const TicketDetailModal = ({
                               )}
                               {type === 'OUTWARD' && (
                                 <td className="px-3 py-3 text-right text-slate-600 dark:text-[#999999]">
-                                  {formatCurrency(outPrice)}
+                                  {formatCurrency(displayUnitPrice)}
+                                </td>
+                              )}
+                              {isSaleTicket && (
+                                <td className="px-3 py-3 text-right">
+                                  {discountPercentValue > 0 ? (
+                                    <>
+                                      <span className="font-semibold text-amber-600 dark:text-amber-400">
+                                        {discountPercentValue}%
+                                      </span>
+                                      <span className="ml-1 text-xs text-slate-400 dark:text-[#808080]">
+                                        (-{formatCurrency(itemDiscountAmount)})
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span className="text-slate-400">---</span>
+                                  )}
                                 </td>
                               )}
                               {isCompleted && !hasInwardRef && (
@@ -719,48 +761,76 @@ export const TicketDetailModal = ({
                         })
                       )}
                     </tbody>
-                    {!hidePriceFields && detail?.items?.length > 0 && !isExchange && (
-                      <tfoot className="border-t-2 border-slate-200 bg-slate-50/50 dark:border-[#333333] dark:bg-[#1a1a1a]/50">
-                        {detail.discountAmount > 0 && (
+                    {!hidePriceFields && detail?.items?.length > 0 && !isExchange && (() => {
+                      const totals = detail.items.reduce(
+                        (acc, itm) => {
+                          const row = rowMoney(itm);
+                          return { gross: acc.gross + row.gross, net: acc.net + row.net };
+                        },
+                        { gross: 0, net: 0 }
+                      );
+                      const invoiceSubTotal = Number(detail.subTotalAmount || 0);
+                      const invoiceTotal = Number(detail.totalAmount || 0);
+                      // Phiếu xuất bán: dùng gross/net tính theo từng dòng (đã quy đổi đúng cho cả phiếu cũ)
+                      const grossTotal = isSaleTicket
+                        ? totals.gross
+                        : invoiceSubTotal > 0
+                          ? invoiceSubTotal
+                          : totals.gross;
+                      const finalTotal = isSaleTicket
+                        ? totals.net
+                        : invoiceTotal > 0
+                          ? invoiceTotal
+                          : totals.net;
+                      const discountAmount =
+                        discountPercentValue > 0
+                          ? grossTotal - finalTotal
+                          : Number(detail.discountAmount || 0);
+                      const hasDiscount = discountAmount > 0;
+                      const totalColumns = (isCompleted ? 7 : 5) + (isSaleTicket ? 1 : 0) + 1;
+
+                      return (
+                        <tfoot className="border-t-2 border-slate-200 bg-slate-50/50 dark:border-[#333333] dark:bg-[#1a1a1a]/50">
                           <tr>
-                            <td
-                              colSpan={isCompleted ? 7 : 5}
-                              className="px-3 py-2 text-right font-medium text-slate-500 dark:text-[#999999]"
-                            >
-                              Chiết khấu đã áp dụng:
-                            </td>
-                            <td className="px-3 py-2 text-right font-semibold text-red-500">
-                              -{formatCurrency(detail.discountAmount)}
+                            <td colSpan={totalColumns} className="px-3 py-3">
+                              <div className="ml-auto w-full max-w-sm space-y-2 text-sm">
+                                {isSaleTicket && (
+                                  <div className="flex items-baseline justify-between gap-4">
+                                    <span className="font-medium text-slate-500 dark:text-[#999999]">
+                                      Thành tiền trước chiết khấu:
+                                    </span>
+                                    <span className="font-semibold text-slate-600 dark:text-[#999999]">
+                                      {formatCurrency(grossTotal)}
+                                    </span>
+                                  </div>
+                                )}
+                                {hasDiscount && (
+                                  <div className="flex items-baseline justify-between gap-4">
+                                    <span className="font-medium text-slate-500 dark:text-[#999999]">
+                                      Chiết khấu đã áp dụng:
+                                    </span>
+                                    <span className="whitespace-nowrap font-semibold text-red-500">
+                                      {discountPercentValue > 0 && `${discountPercentValue}% `}
+                                      (-{formatCurrency(discountAmount)})
+                                    </span>
+                                  </div>
+                                )}
+                                <div className="flex items-baseline justify-between gap-4 border-t border-slate-200 pt-2 dark:border-[#333333]">
+                                  <span className="font-bold text-slate-800 dark:text-[#d4d4d4]">
+                                    {hasDiscount
+                                      ? 'Thành tiền sau chiết khấu:'
+                                      : 'Tổng thành tiền:'}
+                                  </span>
+                                  <span className="font-extrabold text-[#004785] dark:text-blue-400">
+                                    {formatCurrency(finalTotal)}
+                                  </span>
+                                </div>
+                              </div>
                             </td>
                           </tr>
-                        )}
-                        <tr>
-                          <td
-                            colSpan={isCompleted ? 7 : 5}
-                            className="px-3 py-3 text-right font-bold text-slate-800 dark:text-[#d4d4d4]"
-                          >
-                            Tổng thành tiền:
-                          </td>
-                          <td className="px-3 py-3 text-right font-extrabold text-[#004785] dark:text-blue-400">
-                            {formatCurrency(
-                              type === 'OUTWARD' && detail?.totalAmount !== undefined && detail?.totalAmount !== null && detail?.totalAmount !== 0
-                                ? detail.totalAmount
-                                : detail.items.reduce((sum, itm) => {
-                                    const q = Number(itm.quantity || 0);
-                                    const p = Number(
-                                      itm.costPrice ??
-                                        itm.CostPrice ??
-                                        itm.unitPrice ??
-                                        itm.UnitPrice ??
-                                        0
-                                    );
-                                    return sum + q * p;
-                                  }, 0)
-                            )}
-                          </td>
-                        </tr>
-                      </tfoot>
-                    )}
+                        </tfoot>
+                      );
+                    })()}
                     {isExchange && (detail?.exchangeDeltaAmount ?? 0) !== 0 && (
                       <tfoot className="border-t-2 border-slate-200 dark:border-[#333333]">
                         <tr>

@@ -10,8 +10,20 @@ import IconButton from '../../../../shared/components/IconButton';
 import { getProduct } from '../../services/productService';
 import { useEditProductForm } from '../../hooks/useEditProductForm';
 import { formatMoney } from '../../utils/productUtils';
+import { ScanButton } from '../../../pos/components/cart/ScanButton';
+import BarcodeScannerModal from '../../../pos/components/cart/BarcodeScannerModal';
 
 const fmtMoney = (v) => formatMoney(v);
+
+// Hệ số của một đơn vị về đơn vị cơ bản, đi theo chuỗi convertFrom (thùng -> bịch -> cái).
+const baseMultiplier = (units, baseName, name, visited = new Set()) => {
+  if (!name || name === baseName) return name ? 1 : null;
+  const unit = (units || []).find((u) => u.name === name);
+  if (!unit || visited.has(name)) return null;
+  visited.add(name);
+  const parent = baseMultiplier(units, baseName, unit.convertFrom || baseName, visited);
+  return parent == null ? null : (Number(unit.rate || unit.convertValue) || 0) * parent;
+};
 
 const Section = ({ title, subtitle, defaultOpen = true, children }) => {
   const [open, setOpen] = useState(!!defaultOpen);
@@ -416,7 +428,12 @@ const UnitManagement = ({ f }) => (
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 dark:divide-[#333333]">
-                {(f.form.conversionUnits || []).map((unit) => (
+                {(f.form.conversionUnits || []).map((unit) => {
+                  const mult =
+                    baseMultiplier(f.form.conversionUnits, f.form.baseUnit?.name, unit.name) ||
+                    Number(unit.rate || unit.convertValue) ||
+                    1;
+                  return (
                   <tr key={unit.id} className="transition-colors hover:bg-blue-50/50 dark:hover:bg-[#333333]/50">
                     <td className="px-4 py-3">
                       <span className="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-800 dark:bg-[#272727] dark:text-[#e5e5e5]">
@@ -429,16 +446,15 @@ const UnitManagement = ({ f }) => (
                       <span className="font-semibold text-slate-900 dark:text-[#e5e5e5]">
                         {unit.rate || unit.convertValue}
                       </span>{' '}
-                      <span className="text-slate-500 dark:text-[#999999]">{f.form.baseUnit?.name || 'Cái'}</span>
+                      <span className="text-slate-500 dark:text-[#999999]">
+                        {unit.convertFrom || f.form.baseUnit?.name || 'Cái'}
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <span className="font-semibold text-slate-900 dark:text-[#e5e5e5]">
                         {unit.price
                           ? fmtMoney(unit.price)
-                          : fmtMoney(
-                            (Number(f.form.baseUnit?.price) || 0) *
-                            (Number(unit.rate || unit.convertValue) || 1)
-                          )}
+                          : fmtMoney((Number(f.form.baseUnit?.price) || 0) * mult)}
                       </span>
                       <span className="ml-0.5 text-slate-400 dark:text-[#808080]">₫</span>
                     </td>
@@ -467,7 +483,8 @@ const UnitManagement = ({ f }) => (
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -689,6 +706,7 @@ const UnitManagement = ({ f }) => (
 
 const EditProductModalContent = ({ onClose, product, onSave, title, productList, initialTab }) => {
   const f = useEditProductForm({ product, onSave, onClose, productList, initialTab });
+  const [showScanner, setShowScanner] = useState(false);
 
   const footerContent = (
     <div className="flex w-full items-center justify-end">
@@ -737,12 +755,22 @@ const EditProductModalContent = ({ onClose, product, onSave, title, productList,
                     value={f.form.productCode || f.form.id || ''}
                     onChange={(e) => f.handleChange('productCode', e.target.value)}
                   />
-                  <Input
-                    label="Mã vạch"
-                    placeholder="Nhập mã vạch"
-                    value={f.form.barcode || ''}
-                    onChange={(e) => f.handleChange('barcode', e.target.value)}
-                  />
+                  <div className="flex items-start gap-2">
+                    <div className="flex-1">
+                      <Input
+                        label="Mã vạch"
+                        placeholder="Nhập mã vạch"
+                        value={f.form.barcode || ''}
+                        onChange={(e) => f.handleChange('barcode', e.target.value)}
+                      />
+                    </div>
+                    <ScanButton
+                      title="Quét mã vạch sản phẩm"
+                      onScanComplete={(barcode) => {
+                        f.handleChange('barcode', barcode);
+                      }}
+                    />
+                  </div>
                 </div>
                 <Input
                   label="Tên hàng"
@@ -1119,6 +1147,15 @@ const EditProductModalContent = ({ onClose, product, onSave, title, productList,
           onChange={(e) => f.setEditAttrValue(e.target.value)}
         />
       </Modal>
+      <BarcodeScannerModal
+        isOpen={showScanner}
+        onClose={() => setShowScanner(false)}
+        resultTitle="Quét mã vạch sản phẩm"
+        onScanComplete={(barcode) => {
+          f.handleChange('barcode', barcode);
+          setShowScanner(false);
+        }}
+      />
     </>
   );
 };

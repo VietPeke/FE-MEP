@@ -153,6 +153,10 @@ const normalizeOutwardInventory = (item) => ({
       return sum + (isConversion ? saleQty : rawQty);
     }, 0) || 0,
   totalAmount: calculateTotalAmount(item),
+  // Chiết khấu của hoá đơn tương ứng (phiếu xuất bán) — đồng bộ với trang Xuất kho
+  subTotalAmount: Number(item?.subTotalAmount ?? item?.SubTotalAmount ?? 0),
+  discountPercent: Number(item?.discountPercent ?? item?.DiscountPercent ?? 0),
+  discountAmount: Number(item?.discountAmount ?? item?.DiscountAmount ?? 0),
   exchangeDeltaAmount:
     item?.exchangeDeltaAmount !== undefined ? Number(item.exchangeDeltaAmount) : undefined,
   isExchangeTicket: !!item?.isExchangeTicket,
@@ -191,6 +195,7 @@ const normalizeItem = (item) => {
     quantity: displayQty,
     costPrice: price,
     unitPrice: price,
+    grossUnitPrice: Number(item?.grossUnitPrice ?? item?.GrossUnitPrice ?? 0),
     totalPrice: totalPrice,
     imageUrl: item?.imageUrl || null,
     convertValue: convertValue,
