@@ -7,7 +7,8 @@ const API_BASE_URL = process.env.REACT_APP_API_URL;
 
 const API_CONFIG = {
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  // Render free tier: request đầu tiên sau khi sleep cần 30-60s để đánh thức backend
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
   },

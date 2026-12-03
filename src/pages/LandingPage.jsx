@@ -5,7 +5,6 @@ import {
   Zap,
   BarChart3,
   Warehouse,
-  ArrowRight,
   Sparkles,
   CheckCircle,
   Network,
@@ -107,17 +106,6 @@ const LandingPage = () => {
                 </p>
 
                 <div className="flex w-full flex-col gap-3 pt-2 text-xs font-bold sm:w-auto sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={() => handleSmoothNavigate('/login')}
-                    className="group flex items-center justify-center gap-1.5 rounded-lg bg-[#004785] px-8 py-3.5 font-bold uppercase tracking-wider text-white shadow-md shadow-blue-900/10 transition-all hover:bg-black active:scale-95"
-                  >
-                    <span>ĐĂNG KÝ SỬ DỤNG MIỄN PHÍ</span>
-                    <ArrowRight
-                      size={14}
-                      className="transition-transform group-hover:translate-x-0.5"
-                    />
-                  </button>
                   <button
                     type="button"
                     onClick={() => handleSmoothNavigate('/login')}

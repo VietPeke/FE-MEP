@@ -58,9 +58,6 @@ const LoginForm = ({ onSubmit, isLoading, error, clearError }) => {
           >
             Mật khẩu
           </label>
-          {/* <Link to="/forgot-password" className="text-xs font-bold text-primary hover:underline">
-            Quên mật khẩu?
-          </Link> */}
         </div>
 
         <div className="group relative">

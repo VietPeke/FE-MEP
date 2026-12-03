@@ -187,28 +187,8 @@ export const loginRequest = async (credentials) => {
   }
 };
 
-export const registerStartRequest = async (payload) => {
-  // Gửi đúng payload { email } theo API Doc
-  return authRequest(ENDPOINTS.AUTH.REGISTER_START, payload);
-};
-
-export const registerVerifyRequest = async (payload) => {
-  // Gửi đúng payload { email, otpCode, password, fullName, branchName }
-  return authRequest(ENDPOINTS.AUTH.REGISTER_VERIFY, payload);
-};
-
-export const forgotPasswordStartRequest = async (payload) => {
-  return authRequest(ENDPOINTS.AUTH.FORGOT_PASSWORD_START, payload);
-};
-
-export const forgotPasswordVerifyRequest = async (payload) => {
-  return authRequest(ENDPOINTS.AUTH.FORGOT_PASSWORD_VERIFY, payload);
-};
-
 const authService = {
   loginRequest,
-  registerStartRequest,
-  registerVerifyRequest,
 };
 
 export default authService;
