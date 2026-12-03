@@ -1143,7 +1143,7 @@ const ReturnForm = ({ isOpen, onClose, onSuccess }) => {
                 {returnDiscountPercent > 0 && (
                   <div className="mt-1 flex items-center justify-between">
                     <span className="text-amber-600 dark:text-amber-400">
-                      Tiền phạt trả hàng ({returnDiscountPercent}%)
+                      Chiết khấu trả hàng ({returnDiscountPercent}%)
                     </span>
                     <span className="font-semibold text-amber-600 dark:text-amber-400">
                       -{formatCurrency(discountPortion)}
