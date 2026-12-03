@@ -76,16 +76,9 @@ const LandingPage = () => {
               <button
                 type="button"
                 onClick={() => handleSmoothNavigate('/login')}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-sm transition-all hover:bg-slate-50 active:scale-95 dark:border-[#404040] dark:bg-[#1a1a1a] dark:text-[#b3b3b3] dark:hover:bg-[#333333]"
-              >
-                ĐĂNG NHẬP
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSmoothNavigate('/login')}
                 className="rounded-lg bg-[#004785] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-blue-900/10 transition-all hover:bg-[#0F172A] active:scale-95"
               >
-                Dùng thử miễn phí
+                ĐĂNG NHẬP
               </button>
             </div>
           </header>
