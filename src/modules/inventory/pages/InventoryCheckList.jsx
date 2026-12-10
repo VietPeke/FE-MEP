@@ -328,17 +328,23 @@ const InventoryCheckList = () => {
       key: 'totalProducts',
       header: 'Số lượng',
       render: (_, row) => {
-        if (row.totalDiscrepancy == null) {
-          return <span className="text-sm font-semibold text-slate-700 dark:text-[#b3b3b3]">---</span>;
-        }
-        
-        const discrepancy = Number(row.totalDiscrepancy);
-        const isPositive = discrepancy > 0;
-        const isNegative = discrepancy < 0;
-        const colorClass = isPositive ? 'text-emerald-600' : isNegative ? 'text-red-600' : 'text-slate-400';
-        const displayValue = isPositive ? `+${discrepancy}` : discrepancy;
-        
-        return <span className={`text-sm font-bold ${colorClass}`}>{displayValue}</span>;
+        // Cột 'Số lượng' = số SP kiểm kê; kèm tổng chênh lệch (+/-) sau khi duyệt.
+        const count = Number(row.totalProducts ?? 0);
+        const disc = row.totalDiscrepancy == null ? null : Number(row.totalDiscrepancy);
+        const discColor =
+          disc == null || disc === 0
+            ? 'text-slate-400'
+            : disc > 0
+              ? 'text-emerald-600'
+              : 'text-red-600';
+        const discText =
+          disc == null ? '' : disc > 0 ? ` (+${disc})` : disc < 0 ? ` (${disc})` : ' (0)';
+        return (
+          <span className="text-sm font-semibold text-slate-700 dark:text-[#d4d4d4]">
+            {count > 0 ? count : '---'}
+            {disc != null && <span className={`ml-1 text-xs font-bold ${discColor}`}>{discText}</span>}
+          </span>
+        );
       },
     },
     {

@@ -69,6 +69,7 @@ export const updateInventoryCheck = (id, data) => {
   const payload = {
     note: data?.notes ?? null,
     reason: data?.reason ?? null,
+    assigneeUserId: data?.assigneeUserId ?? null,
   };
   return apiPut(ENDPOINTS.INVENTORY.UPDATE_INVENTORY_CHECK(id), payload);
 };
