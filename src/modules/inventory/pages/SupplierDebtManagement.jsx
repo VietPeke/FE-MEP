@@ -146,13 +146,14 @@ const SupplierDebtManagement = () => {
           <p className="mt-1 text-xs text-slate-400">Trên {summary.totalSuppliers} nhà cung cấp</p>
         </Card>
         <Card padding="p-4" className="border border-slate-200 dark:border-[#333]">
-          <p className="text-sm font-semibold text-slate-500 dark:text-[#999]">Tổng tiền Đã mua</p>
+          <p className="text-sm font-semibold text-slate-500 dark:text-[#999]">Tổng tiền Đã mua (tháng này)</p>
           <p className="mt-2 text-2xl font-bold text-blue-700">
             {formatCurrency(summary.totalPurchasedInPeriod)}
           </p>
+          <p className="mt-1 text-xs text-slate-400">Nợ các kỳ trước đã tính vào "Tổng nợ"</p>
         </Card>
         <Card padding="p-4" className="border border-slate-200 dark:border-[#333]">
-          <p className="text-sm font-semibold text-slate-500 dark:text-[#999]">Tổng tiền Đã trả</p>
+          <p className="text-sm font-semibold text-slate-500 dark:text-[#999]">Tổng tiền Đã trả (tháng này)</p>
           <p className="mt-2 text-2xl font-bold text-emerald-600">
             {formatCurrency(summary.totalPaidInPeriod)}
           </p>
@@ -212,8 +213,9 @@ const SupplierDebtManagement = () => {
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 dark:border-[#333] dark:bg-[#1a1a1a]">
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#b3b3b3]">Nhà cung cấp</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#b3b3b3]">Mua</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#b3b3b3]">Đã trả</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#b3b3b3]" title="Công nợ chuyển từ các kỳ trước (đầu tháng này)">Nợ đầu kỳ</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#b3b3b3]" title="Phát sinh mua trong tháng này">Mua</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#b3b3b3]" title="Đã trả trong tháng này">Đã trả</th>
                 <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#b3b3b3]">Còn nợ</th>
                 <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-[#b3b3b3]">Trạng thái</th>
               </tr>
@@ -222,7 +224,7 @@ const SupplierDebtManagement = () => {
               {loading ? (
                 Array.from({ length: 5 }).map((_, idx) => (
                   <tr key={idx}>
-                    {Array.from({ length: 5 }).map((_, i) => (
+                    {Array.from({ length: 6 }).map((_, i) => (
                       <td key={i} className="px-4 py-4">
                         <div className="h-4 w-20 animate-pulse rounded bg-slate-200 dark:bg-[#333]" />
                       </td>
@@ -231,7 +233,7 @@ const SupplierDebtManagement = () => {
                 ))
               ) : debts.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-16 text-center">
+                  <td colSpan={6} className="px-4 py-16 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <Icon name="receipt_long" className="h-10 w-10 text-slate-300 dark:text-[#666]" />
                       <p className="font-medium text-slate-500 dark:text-[#999]">Không có dữ liệu</p>
@@ -249,6 +251,9 @@ const SupplierDebtManagement = () => {
                     <td className="px-4 py-3">
                       <div className="font-semibold text-blue-700 dark:text-blue-400">{d.name}</div>
                       <div className="text-xs text-slate-400 dark:text-[#808080]">{d.code}</div>
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium text-slate-500 dark:text-[#999]">
+                      {formatCurrency(d.openingDebt)}
                     </td>
                     <td className="px-4 py-3 text-right font-medium text-slate-900 dark:text-[#e5e5e5]">
                       {formatCurrency(d.purchasedInPeriod)}
