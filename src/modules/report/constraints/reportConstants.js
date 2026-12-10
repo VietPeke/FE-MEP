@@ -41,11 +41,12 @@ export const LOW_STOCK_COLUMNS = [
         Warning: 'bg-amber-100 text-amber-700',
         Low: 'bg-sky-100 text-sky-700',
       };
+      const labels = { Critical: 'Nguy cấp', Warning: 'Cảnh báo', Low: 'Thấp' };
       return (
         <span
           className={`rounded-full px-2 py-1 text-xs font-semibold ${styles[v] || 'bg-slate-100 text-slate-600'}`}
         >
-          {v}
+          {labels[v] || v}
         </span>
       );
     },
