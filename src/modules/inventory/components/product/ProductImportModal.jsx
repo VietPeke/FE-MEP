@@ -8,8 +8,9 @@ import { apiPost } from '../../../../services/apiClient';
 const handleDownloadTemplate = () => {
   const ws = XLSX.utils.json_to_sheet([
     {
-      'Mã hàng': 'SP001',
-      'Tên hàng': 'Sản phẩm mẫu 1',
+      // MAU dung ma SPVD-* (vidu) de khong trung ma SP001 da ton tai san trong DB. Nguoi dung sua noi dung roi import thu cung duoc.
+      'Mã hàng': 'SPVD-001',
+      'Tên hàng': 'Sản phẩm mẫu 1 (sửa trước khi import)',
       ĐVT: 'Cái',
       'Nhóm hàng': 'Nhóm A',
       'Thương hiệu': 'Brand X',
@@ -120,8 +121,15 @@ export const ProductImportModal = ({ isOpen, onClose, onSuccess }) => {
       const res = await apiPost('/api/products/bulk-import', payload);
 
       if (res.success) {
-        onSuccess(res.message);
-        handleClose();
+        // BE tra data.errors = ly do tung dong bi bo qua (vd "Ma 'SP001' da ton tai") — phai hien de nguoi dung biet sua.
+        const skipped = res.data?.errors || [];
+        if (skipped.length > 0) {
+          setError(`${res.message}\n\nChi tiết các dòng bị bỏ qua:\n${skipped.join('\n')}`);
+          if (res.data?.successCount > 0) onSuccess?.(null);
+        } else {
+          onSuccess(res.message);
+          handleClose();
+        }
       } else {
         setError(res.message || 'Lỗi khi import dữ liệu.');
       }
@@ -137,7 +145,7 @@ export const ProductImportModal = ({ isOpen, onClose, onSuccess }) => {
     <Modal isOpen={isOpen} onClose={handleClose} title="Nhập hàng hóa từ Excel" size="3xl">
       <div className="space-y-4">
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div className="max-h-60 overflow-y-auto whitespace-pre-line rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}
           </div>
         )}
