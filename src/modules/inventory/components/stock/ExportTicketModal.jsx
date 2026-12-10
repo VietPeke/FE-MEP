@@ -516,6 +516,7 @@ export const ExportTicketModal = ({ isOpen, onClose, onSuccess }) => {
         outwardType: getOutwardType(resolvedReason),
         reason: reasonText,
         note: note || reasonText,
+        ...(targetName.trim() && { partyName: targetName.trim() }),
         ...(ticketCode.trim() && { ticketCode: ticketCode.trim() }),
         ...(selectedSupplier && { supplierId: selectedSupplier.id || selectedSupplier.supplierId }),
         ...(selectedInwardTicket && { inwardTicketId: selectedInwardTicket.ticketId }),

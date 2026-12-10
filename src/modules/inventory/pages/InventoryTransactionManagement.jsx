@@ -89,6 +89,8 @@ const normalizeInwardInventory = (item) => ({
   ticketCode: item?.ticketCode || '-',
   createdAt: item?.createdAt,
   partyName:
+    item?.partyName ||
+    item?.PartyName ||
     item?.supplierName ||
     item?.SupplierName ||
     item?.supplier?.supplierName ||
@@ -96,7 +98,6 @@ const normalizeInwardInventory = (item) => ({
     item?.supplier?.name ||
     item?.Supplier?.Name ||
     (typeof item?.supplier === 'string' ? item.supplier : null) ||
-    item?.partyName ||
     '-',
   partyId: item?.supplierId || null,
   itemCount: item?.items?.length || 0,
@@ -125,6 +126,8 @@ const normalizeOutwardInventory = (item) => ({
   ticketCode: item?.ticketCode || '-',
   createdAt: item?.createdAt,
   partyName:
+    item?.partyName ||
+    item?.PartyName ||
     item?.customerName ||
     item?.CustomerName ||
     item?.customer?.customerName ||
@@ -136,7 +139,6 @@ const normalizeOutwardInventory = (item) => ({
     item?.partnerName ||
     item?.PartnerName ||
     (typeof item?.customer === 'string' ? item.customer : null) ||
-    item?.partyName ||
     '-',
   partyId: item?.customerId || null,
   itemCount: item?.items?.length || 0,
