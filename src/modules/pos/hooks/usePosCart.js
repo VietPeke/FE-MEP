@@ -58,18 +58,29 @@ export const usePosCart = (initialItems = []) => {
    */
   const addToCart = useCallback((product, selectedUnit = null) => {
     setCart((prev) => {
+      // Base unit không bán lẻ & không có modal chọn (1 đơn vị quy đổi) -> dùng unit đầu tiên làm mặc định
+      const effUnit =
+        selectedUnit ||
+        (product.directSale === false && product.conversionUnits?.length
+          ? {
+              name: product.conversionUnits[0].unitName || product.conversionUnits[0].name,
+              convertValue:
+                product.conversionUnits[0].convertValue || product.conversionUnits[0].rate || 1,
+              price: product.conversionUnits[0].price,
+            }
+          : null);
       // Tạo ID riêng nếu có đơn vị quy đổi (để cùng sản phẩm khác đơn vị vẫn thêm riêng)
-      const itemId = selectedUnit ? `${product.id}-${selectedUnit.name}` : product.id;
+      const itemId = effUnit ? `${product.id}-${effUnit.name}` : product.id;
 
       const existed = prev.find((item) => item.id === itemId);
 
       // Xác định đơn vị và giá
-      const unitName = selectedUnit?.name || product.unit || 'Cái';
-      const convertValue = selectedUnit?.convertValue || 1;
-      const price = selectedUnit?.price ?? product.price;
+      const unitName = effUnit?.name || product.unit || 'Cái';
+      const convertValue = effUnit?.convertValue || 1;
+      const price = effUnit?.price ?? product.price;
 
       // Tạo displayUnit string
-      const baseUnit = trimUnitPrefix(product.unit || 'Cái');
+      const baseUnit = trimUnitPrefix(product.baseUnit || product.unit || 'Cái');
       const cleanedUnitName = trimUnitPrefix(unitName);
       let displayUnit;
       if (convertValue === 1) displayUnit = cleanedUnitName;
@@ -130,7 +141,7 @@ export const usePosCart = (initialItems = []) => {
       const unitName = selectedUnit?.name || product.unit || 'Cái';
       const convertValue = selectedUnit?.convertValue || 1;
       const price = selectedUnit?.price ?? product.price;
-      const baseUnit = trimUnitPrefix(product.unit || 'Cái');
+      const baseUnit = trimUnitPrefix(product.baseUnit || product.unit || 'Cái');
       const baseStock = product.stock ?? product.availableStock ?? 0;
       const cleanedUnitName = trimUnitPrefix(unitName);
 
