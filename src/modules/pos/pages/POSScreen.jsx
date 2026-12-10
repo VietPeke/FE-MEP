@@ -68,6 +68,7 @@ const mapToPosProduct = (p) => {
       productId: p.productId || p.id || '',
       barcode: p.barcode || '',
       unit: displayUnit,
+      baseUnit: trimUnitName(p.unit || 'Cái'), // don vi goc that (kg/cai...) — UnitSelector dung de quy doi & hien ton, khong dung displayUnit
       conversionUnits: conversionUnits,
       hasMultipleUnits: hasMultipleUnits,
       directSale: baseDirectSale,

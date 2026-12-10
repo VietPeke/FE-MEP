@@ -12,7 +12,8 @@ const UnitSelector = ({ isOpen, onClose, product, onSelect }) => {
 
   if (!product) return null;
 
-  const baseUnit = trimUnitName(product.unit || 'Cái'); // bỏ tiền tố số từ DB
+  // baseUnit goc that tu DB (kg/cai...), kh phai displayUnit — tranh "bao = 8 tui" sai quy doi
+  const baseUnit = trimUnitName(product.baseUnit || product.unit || 'Cái'); // bỏ tiền tố số từ DB
   const baseStock = product.availableStock ?? product.stock ?? 0;
   // API trả về PascalCase (ConversionUnits) - hỗ trợ cả lowercase
   const rawConversionUnits = product.ConversionUnits ?? product.conversionUnits ?? [];
