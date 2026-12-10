@@ -8,7 +8,7 @@ import { useState, useCallback, useEffect } from 'react';
 const CART_STORAGE_KEY = 'pos_cart_items';
 
 /** Helper: trim tiền tố số ở đầu tên đơn vị (VD: "1 Bộ" → "Bộ", "2 Thùng" → "Thùng") */
-const trimUnitPrefix = (name) => name ? name.replace(/^[\d]+\s+/g, '').trim() : '';
+const trimUnitPrefix = (name) => (name ? name.replace(/^[\d]+\s+/g, '').trim() : '');
 
 /**
  * Helper: Tính productId gốc từ item.id (cắt phần "-unitName" nếu có)
@@ -84,8 +84,7 @@ export const usePosCart = (initialItems = []) => {
       const cleanedUnitName = trimUnitPrefix(unitName);
       let displayUnit;
       if (convertValue === 1) displayUnit = cleanedUnitName;
-      else if (convertValue >= 1)
-        displayUnit = `${cleanedUnitName} (×${convertValue})`;
+      else if (convertValue >= 1) displayUnit = `${cleanedUnitName} (×${convertValue})`;
       else displayUnit = `${cleanedUnitName} (1/${Math.round(1 / convertValue)} ${baseUnit})`;
 
       // Lấy sellableQuantity (tồn khả dụng bán = tổng tồn - warranty)
@@ -338,7 +337,9 @@ export const usePosCart = (initialItems = []) => {
         let newPrice = basePrice;
         if (item.convertValue && item.convertValue !== 1) {
           const pcu = currentProduct.conversionUnits?.find(
-            (u) => String(u.unitName) === String(item.selectedUnit) || Number(u.convertValue) === Number(item.convertValue)
+            (u) =>
+              String(u.unitName) === String(item.selectedUnit) ||
+              Number(u.convertValue) === Number(item.convertValue)
           );
           if (pcu && Number(pcu.price) > 0) {
             newPrice = Number(pcu.price);
