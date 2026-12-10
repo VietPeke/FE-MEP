@@ -328,21 +328,18 @@ const InventoryCheckList = () => {
       key: 'totalProducts',
       header: 'Số lượng',
       render: (_, row) => {
-        // Cột 'Số lượng' = số SP kiểm kê; kèm tổng chênh lệch (+/-) sau khi duyệt.
-        const count = Number(row.totalProducts ?? 0);
+        // Cột 'Số lượng' = tổng chênh lệch kiểm kê: +n (thừa) / -n (thiếu) / 0 (cân bằng).
+        // Chưa đếm xong (nháp) -> '---'.
         const disc = row.totalDiscrepancy == null ? null : Number(row.totalDiscrepancy);
-        const discColor =
-          disc == null || disc === 0
-            ? 'text-slate-400'
-            : disc > 0
-              ? 'text-emerald-600'
-              : 'text-red-600';
-        const discText =
-          disc == null ? '' : disc > 0 ? ` (+${disc})` : disc < 0 ? ` (${disc})` : ' (0)';
+        if (disc == null) {
+          return <span className="text-sm text-slate-400 dark:text-[#666666]">---</span>;
+        }
+        const colorClass = disc === 0 ? 'text-slate-500' : disc > 0 ? 'text-emerald-600' : 'text-red-600';
+        const label = disc > 0 ? `+${disc}` : String(disc);
         return (
-          <span className="text-sm font-semibold text-slate-700 dark:text-[#d4d4d4]">
-            {count > 0 ? count : '---'}
-            {disc != null && <span className={`ml-1 text-xs font-bold ${discColor}`}>{discText}</span>}
+          <span className={`text-sm font-bold ${colorClass}`}>
+            {label}
+            {disc === 0 && <span className="ml-1 text-xs font-medium">cân bằng</span>}
           </span>
         );
       },
