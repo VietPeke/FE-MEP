@@ -1,34 +1,10 @@
-// xlsx được load qua CDN script để tránh lỗi webpack không resolve được
-// (react-scripts 5 không polyfill node modules)
-const XLSX_CDN_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+// xlsx da co trong bundle cua project (package.json) — dung truc tiep,
+// kh tai tu CDN nua (truoc do chay qua cdn.jsdelivr.net nen loi khi CDN bi chan/cham).
+import * as XLSX from 'xlsx';
 
-const ensureXlsxLoaded = () => {
-  if (typeof window.XLSX !== 'undefined') return Promise.resolve(window.XLSX);
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[data-xlsx="true"]`);
-    if (existing) {
-      existing.addEventListener('load', () => resolve(window.XLSX));
-      existing.addEventListener('error', reject);
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = XLSX_CDN_URL;
-    script.async = true;
-    script.dataset.xlsx = 'true';
-    script.onload = () => resolve(window.XLSX);
-    script.onerror = () => reject(new Error('Không thể tải thư viện xlsx từ CDN.'));
-    document.head.appendChild(script);
-  });
-};
+const ensureXlsxLoaded = () => Promise.resolve(XLSX);
 
-const EXCEL_TEMPLATE_HEADERS = [
-  'STT',
-  'Mã hàng',
-  'Tên hàng',
-  'ĐVT',
-  'Số lượng',
-  'Đơn giá nhập',
-];
+const EXCEL_TEMPLATE_HEADERS = ['STT', 'Mã hàng', 'Tên hàng', 'ĐVT', 'Số lượng', 'Đơn giá nhập'];
 
 const EXCEL_TEMPLATE_SAMPLE_DATA = [
   ['1', 'SP-001', 'Thép tấm 10mm', 'Tấm', '10', '50000'],
@@ -40,14 +16,7 @@ export const downloadExcelTemplate = async () => {
   const XLSX = await ensureXlsxLoaded();
   const ws = XLSX.utils.aoa_to_sheet([EXCEL_TEMPLATE_HEADERS, ...EXCEL_TEMPLATE_SAMPLE_DATA]);
 
-  ws['!cols'] = [
-    { wch: 6 },
-    { wch: 14 },
-    { wch: 26 },
-    { wch: 8 },
-    { wch: 10 },
-    { wch: 16 },
-  ];
+  ws['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 26 }, { wch: 8 }, { wch: 10 }, { wch: 16 }];
 
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Nhập kho');
@@ -112,12 +81,10 @@ const validateInternalFileConsistency = (rawRowsByCode) => {
     const names = rows.map((r) => (r.productName || '').trim().toLowerCase());
     const uniqueNames = [...new Set(names)].filter(Boolean);
     if (uniqueNames.length > 1) {
-      const nameDetails = rows
-        .map((r) => `  - Dòng ${r.lineNum}: "${r.productName}"`)
-        .join('\n');
+      const nameDetails = rows.map((r) => `  - Dòng ${r.lineNum}: "${r.productName}"`).join('\n');
       errors.push(
         `Mã hàng ${code} đang bị đặt cho nhiều tên sản phẩm khác nhau:\n${nameDetails}\n` +
-        `→ Vui lòng sửa lại mã hàng trong file Excel.`
+          `→ Vui lòng sửa lại mã hàng trong file Excel.`
       );
       continue; // đã có lỗi tên thì không cần check tiếp giá và ĐVT
     }
@@ -131,7 +98,7 @@ const validateInternalFileConsistency = (rawRowsByCode) => {
         .join('\n');
       errors.push(
         `Mã hàng ${code} (${rows[0].productName}) đang khai báo nhiều ĐVT khác nhau:\n${unitDetails}\n` +
-        `→ Vui lòng đồng nhất ĐVT cho sản phẩm này trong file Excel trước khi import.`
+          `→ Vui lòng đồng nhất ĐVT cho sản phẩm này trong file Excel trước khi import.`
       );
       continue;
     }
@@ -146,7 +113,7 @@ const validateInternalFileConsistency = (rawRowsByCode) => {
       const productName = rows[0].productName || code;
       errors.push(
         `Sản phẩm ${code} (${productName}) xuất hiện ${rows.length} lần với đơn giá khác nhau:\n${priceDetails}\n` +
-        `→ Vui lòng thống nhất đơn giá cho sản phẩm này trong file Excel trước khi import.`
+          `→ Vui lòng thống nhất đơn giá cho sản phẩm này trong file Excel trước khi import.`
       );
     }
   }
@@ -187,7 +154,10 @@ export const parseImportExcelFile = async (file) => {
 
         const headerRow = rows[0];
         const normalizedHeaders = headerRow.map((h) =>
-          String(h ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+          String(h ?? '')
+            .trim()
+            .replace(/\s+/g, ' ')
+            .toLowerCase()
         );
 
         // Dò cột theo tên (linh hoạt): cho phép thêm cột phụ, đổi thứ tự,
@@ -195,10 +165,28 @@ export const parseImportExcelFile = async (file) => {
         const COLUMN_ALIASES = {
           stt: ['stt', 'so thu tu', '#', 'no'],
           productCode: ['ma hang', 'ma san pham', 'mã hàng', 'mã sp', 'code', 'sku', 'mã'],
-          productName: ['ten hang', 'ten san pham', 'tên hàng', 'tên sản phẩm', 'name', 'tên', 'mo ta'],
+          productName: [
+            'ten hang',
+            'ten san pham',
+            'tên hàng',
+            'tên sản phẩm',
+            'name',
+            'tên',
+            'mo ta',
+          ],
           unit: ['dvt', 'don vi tinh', 'đvt', 'đơn vị tính', 'unit', 'đv'],
           quantity: ['so luong', 'số lượng', 'qty', 'sl', 's.luong'],
-          costPrice: ['don gia nhap', 'don gia', 'đơn giá nhập', 'đơn giá', 'gia nhap', 'giá nhập', 'price', 'cost', 'gia'],
+          costPrice: [
+            'don gia nhap',
+            'don gia',
+            'đơn giá nhập',
+            'đơn giá',
+            'gia nhap',
+            'giá nhập',
+            'price',
+            'cost',
+            'gia',
+          ],
         };
 
         const findColIndex = (aliases) => {
@@ -227,13 +215,16 @@ export const parseImportExcelFile = async (file) => {
           .map(([field]) => field);
 
         if (missing.length > 0) {
-          const missingVi = missing.map((f) => ({
-            productCode: 'Mã hàng',
-            productName: 'Tên hàng',
-            unit: 'ĐVT',
-            quantity: 'Số lượng',
-            costPrice: 'Đơn giá nhập',
-          }[f] || f));
+          const missingVi = missing.map(
+            (f) =>
+              ({
+                productCode: 'Mã hàng',
+                productName: 'Tên hàng',
+                unit: 'ĐVT',
+                quantity: 'Số lượng',
+                costPrice: 'Đơn giá nhập',
+              })[f] || f
+          );
           resolve({
             success: false,
             error:
