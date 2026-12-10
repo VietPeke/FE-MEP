@@ -55,10 +55,10 @@ export const useActiveShift = ({ enabled = true } = {}) => {
     try {
       const res = await getShifts({ status: 'OPEN', pageSize: 10 });
       const items = res?.data?.items || res?.items || res?.data || [];
-      // Ca OPEN của chi nhánh hiện tại (Cash Session model - BE filter theo branch)
-      // Bỏ qua ca quá 24 giờ (coi như kẹt)
-      const fresh = Array.isArray(items) ? items.filter((s) => isFreshShift(s.startedAt)) : [];
-      const open = fresh.length > 0 ? fresh[0] : null;
+      // Cash Session model: BE la nguon that - ca BE tra ve status=OPEN thi dung, KE CA mo qua 24h.
+      // (Luoc loc 24h o day tung chan thanh toan khi mot mo ca buoi sang van con mo sang hom sau.
+      //  Nganh ca keo dai thuoc ve trang "Quan ly ca ban", khong phai POS tu chan.)
+      const open = Array.isArray(items) && items.length > 0 ? items[0] : null;
       if (open) {
         const mapped = {
           id: open.shiftId || open.id,
