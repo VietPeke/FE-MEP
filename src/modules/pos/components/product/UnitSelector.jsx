@@ -21,6 +21,31 @@ const UnitSelector = ({ isOpen, onClose, product, onSelect }) => {
   // Build list: base unit + conversion units
   // Chỉ hiện base unit nếu DirectSale = true
   const baseUnitSellable = product.directSale !== false;
+  const convUnits = rawConversionUnits
+    .map((u) => {
+      const convertValue = u.ConvertValue ?? u.convertValue ?? 1;
+      return {
+        name: trimUnitName(u.UnitName ?? u.unitName ?? u.name ?? baseUnit), // bỏ tiền tố số từ DB
+        convertValue,
+        price: u.Price ?? u.price ?? product.price * convertValue,
+      };
+    })
+    // Nếu unitName trùng baseUnit → bỏ qua dòng này (set trùng là data lỗi)
+    .filter((u) => u.name.toLowerCase() !== baseUnit.toLowerCase());
+
+  // Đơn vị quy đổi liền kề (giống form thêm đơn vị bên kho): đơn vị lớn nhất nhỏ hơn nó
+  // và chia hết hệ số → vd tui=100 & Kg=10 thì hiện "1 tui = 10 Kg" thay vì "= 100 lạng"
+  const refUnitFor = (u) =>
+    convUnits
+      .filter(
+        (o) =>
+          o !== u &&
+          o.convertValue > 1 &&
+          o.convertValue < u.convertValue &&
+          u.convertValue % o.convertValue === 0
+      )
+      .sort((a, b) => b.convertValue - a.convertValue)[0];
+
   const units = [
     ...(baseUnitSellable
       ? [{
@@ -31,27 +56,22 @@ const UnitSelector = ({ isOpen, onClose, product, onSelect }) => {
           description: 'Đơn vị cơ bản',
         }]
       : []),
-    ...rawConversionUnits.map((u) => {
-      const unitName = trimUnitName(u.UnitName ?? u.unitName ?? u.name ?? baseUnit); // bỏ tiền tố số từ DB
-      let convertValue = u.ConvertValue ?? u.convertValue ?? 1;
-      const price = u.Price ?? u.price ?? product.price * convertValue;
-
-      // Nếu unitName trùng baseUnit → bỏ qua dòng này (set trùng là data lỗi)
-      const isDifferentUnit = unitName.toLowerCase() !== baseUnit.toLowerCase();
-      if (!isDifferentUnit) return null;
-
+    ...convUnits.map((u) => {
+      const ref = refUnitFor(u);
       return {
-        id: unitName,
-        name: unitName,
-        convertValue,
-        price,
+        id: u.name,
+        name: u.name,
+        convertValue: u.convertValue,
+        price: u.price,
         description:
-          convertValue >= 1
-            ? `= ${convertValue} ${baseUnit}` // 1 Thùng = 12 Cuộn
-            : `1 ${baseUnit} = ${Math.round(1 / convertValue)} ${unitName}`, // 1 Cuộn = 100 Mét
+          u.convertValue >= 1
+            ? ref
+              ? `= ${u.convertValue / ref.convertValue} ${ref.name}`
+              : `= ${u.convertValue} ${baseUnit}` // 1 Thùng = 12 Cuộn
+            : `1 ${baseUnit} = ${Math.round(1 / u.convertValue)} ${u.name}`, // 1 Cuộn = 100 Mét
       };
     }),
-  ].filter(Boolean);
+  ];
 
   const handleSelect = () => {
     const selected = units.find((u) => u.id === selectedUnitId);
