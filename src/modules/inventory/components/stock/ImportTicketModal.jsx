@@ -68,9 +68,13 @@ export const ImportTicketModal = ({ isOpen, onClose, onSuccess }) => {
       try {
         const supRes = await getSuppliers({ pageNumber: 1, pageSize: 50 });
         const sList = extractList(supRes);
-        if (sList.length > 0) setSuppliers(sList);
-      } catch {
-        // keep empty
+        setSuppliers(sList);
+      } catch (error) {
+        setSuppliers([]);
+        setStatus({
+          type: 'error',
+          message: `Không tải được danh sách nhà cung cấp: ${error?.message || 'Vui lòng thử lại.'}`,
+        });
       }
 
       // Load products - dung API lookup (khong can quyen PRODUCT_VIEW)
@@ -150,6 +154,11 @@ export const ImportTicketModal = ({ isOpen, onClose, onSuccess }) => {
   );
 
   const handleFinish = async (isDraft = false) => {
+    if (inwardType === 1 && !selectedSupplier?.id) {
+      setStatus({ type: 'error', message: 'Vui lòng chọn nhà cung cấp trước khi tạo phiếu nhập mua.' });
+      return;
+    }
+
     const now = Date.now();
     if (submittingRef.current || (now - lastSubmitTime.current < 2000)) return;
     lastSubmitTime.current = now;
