@@ -2,8 +2,7 @@
  * ShiftBadge - Component hiển thị trạng thái ca bán hàng
  * Dùng chung cho PosHeader và InventoryHeader.
  *
- * Đồng bộ trạng thái ca từ BE thông qua useActiveShift (hook tự filter
- * và clear ca quá hạn 24h, không tin localStorage mù quáng).
+ * Đồng bộ trạng thái ca từ BE thông qua useActiveShift (hook tự lọc ca đã sang ngày mới).
  */
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
