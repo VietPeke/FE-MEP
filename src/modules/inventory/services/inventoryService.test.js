@@ -1,5 +1,5 @@
 import { apiGet, apiPost } from '../../../services/apiClient';
-import { lookupProductsByCodes } from './inventoryService';
+import { createInwardInventory, lookupProductsByCodes } from './inventoryService';
 
 jest.mock('../../../services/apiClient', () => ({
   apiGet: jest.fn(),
@@ -45,5 +45,20 @@ describe('lookupProductsByCodes', () => {
 
     await expect(lookupProductsByCodes(['SKU-1'])).rejects.toThrow('HTTP 500');
     expect(apiGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('createInwardInventory', () => {
+  it('allows up to five minutes for a large stock import request', async () => {
+    const payload = { items: [{ productCode: 'SKU-1' }] };
+    apiPost.mockResolvedValueOnce({ success: true });
+
+    await expect(createInwardInventory(payload)).resolves.toEqual({ success: true });
+
+    expect(apiPost).toHaveBeenCalledWith(
+      expect.any(String),
+      payload,
+      { timeout: 300000 }
+    );
   });
 });

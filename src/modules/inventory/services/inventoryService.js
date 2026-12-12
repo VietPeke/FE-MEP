@@ -116,7 +116,7 @@ export const getInwardInventory = (id) => {
 };
 
 export const createInwardInventory = (payload) => {
-  return apiPost(ENDPOINTS.INVENTORY.CREATE_INWARD_INVENTORY, payload);
+  return apiPost(ENDPOINTS.INVENTORY.CREATE_INWARD_INVENTORY, payload, { timeout: 300000 });
 };
 
 export const updateInwardInventory = (id, data) => {

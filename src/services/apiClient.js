@@ -111,7 +111,6 @@ export const apiClient = async (endpoint, options = {}) => {
       ...API_CONFIG.headers,
       ...options.headers,
     },
-    timeout: API_CONFIG.timeout,
   };
 
   // Thêm body nếu là POST/PUT/PATCH
@@ -124,6 +123,15 @@ export const apiClient = async (endpoint, options = {}) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
+  const timeoutMs = options.timeout ?? API_CONFIG.timeout;
+  const controller = new AbortController();
+  let didTimeout = false;
+  config.signal = controller.signal;
+  const timeoutId = setTimeout(() => {
+    didTimeout = true;
+    controller.abort();
+  }, timeoutMs);
 
   try {
     const response = await fetch(url, config);
@@ -218,11 +226,19 @@ export const apiClient = async (endpoint, options = {}) => {
 
     return data;
   } catch (error) {
+    const requestError = didTimeout
+      ? Object.assign(new Error(`Request timed out after ${timeoutMs}ms.`), {
+          name: 'TimeoutError',
+          cause: error,
+        })
+      : error;
     // 403 la loi quyen - expected, khong can log console
-    if (error?.status !== 403) {
-      console.error(`API Error [${config.method} ${endpoint}]:`, error);
+    if (requestError?.status !== 403) {
+      console.error(`API Error [${config.method} ${endpoint}]:`, requestError);
     }
-    throw error;
+    throw requestError;
+  } finally {
+    clearTimeout(timeoutId);
   }
 };
 
