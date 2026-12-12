@@ -40,15 +40,23 @@ const UnitSelector = ({ isOpen, onClose, product, onSelect }) => {
       const isDifferentUnit = unitName.toLowerCase() !== baseUnit.toLowerCase();
       if (!isDifferentUnit) return null;
 
+      // Hiển thị công thức theo đơn vị cha đã setup (vd 1 tui = 10 kg), quy đổi từ hệ số về base
+      const parentRaw = u.ConvertFrom ?? u.convertFrom ?? '';
+      const parentUnit = trimUnitName(parentRaw) || baseUnit;
+      const parentIsBase = parentUnit.toLowerCase() === baseUnit.toLowerCase();
+      const parent = rawConversionUnits.find((x) => {
+        const n = trimUnitName(x.UnitName ?? x.unitName ?? x.name ?? '');
+        return n.toLowerCase() === parentUnit.toLowerCase();
+      });
+      const parentMul = parentIsBase ? 1 : Number(parent?.ConvertValue ?? parent?.convertValue) || 1;
+      const shown = Math.round((convertValue / parentMul) * 100) / 100;
+
       return {
         id: unitName,
         name: unitName,
         convertValue,
         price,
-        description:
-          convertValue >= 1
-            ? `= ${convertValue} ${baseUnit}` // 1 Thùng = 12 Cuộn
-            : `1 ${baseUnit} = ${Math.round(1 / convertValue)} ${unitName}`, // 1 Cuộn = 100 Mét
+        description: `1 ${unitName} = ${shown} ${parentUnit}`,
       };
     }),
   ].filter(Boolean);

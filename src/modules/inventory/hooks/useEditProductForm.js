@@ -93,15 +93,34 @@ const mapProductToForm = (source = {}) => {
     length: source.length || '',
     height: source.height || '',
     sizeUnit: source.sizeUnit || 'mm',
-    conversionUnits: (source.ConversionUnits ?? source.conversionUnits ?? []).map((u) => ({
-      id: u.Id ?? u.id ?? Date.now(),
-      name: u.Name ?? u.name ?? u.UnitName ?? '',
-      convertValue: u.ConvertValue ?? u.convertValue ?? u.Rate ?? 1,
-      rate: u.Rate ?? u.ConvertValue ?? u.convertValue ?? 1,
-      price: u.Price ?? u.price ?? 0,
-      directSale: u.DirectSale ?? u.directSale ?? true,
-      convertFrom: u.convertFrom ?? u.ConvertFrom ?? '',
-    })),
+    conversionUnits: (() => {
+      const raw = (source.ConversionUnits ?? source.conversionUnits ?? []).map((u) => ({
+        id: u.Id ?? u.id ?? Date.now(),
+        name: u.Name ?? u.name ?? u.UnitName ?? '',
+        convertValue: u.ConvertValue ?? u.convertValue ?? u.Rate ?? 1,
+        rate: u.Rate ?? u.ConvertValue ?? u.convertValue ?? 1,
+        price: u.Price ?? u.price ?? 0,
+        directSale: u.DirectSale ?? u.directSale ?? true,
+        convertFrom: u.convertFrom ?? u.ConvertFrom ?? '',
+      }));
+      // DB lưu ConvertValue so với đơn vị CƠ BẢN; form dùng hệ số so với đơn vị CHA (convertFrom).
+      // Chia lại cho hệ số của đơn vị cha để hiển thị đúng "1 tui = 15 kg" thay vì 150 lang.
+      const baseName = (source.unit || 'cái').toLowerCase();
+      const rateByName = {};
+      raw.forEach((u) => {
+        rateByName[(u.name || '').toLowerCase()] = Number(u.convertValue) || 0;
+      });
+      raw.forEach((u) => {
+        const pf = (u.convertFrom || '').toLowerCase();
+        const parentRate = pf && pf !== baseName ? rateByName[pf] : 1;
+        if (parentRate && parentRate !== 1) {
+          const vsParent = Math.round(((Number(u.convertValue) || 0) / parentRate) * 100) / 100;
+          u.convertValue = vsParent;
+          u.rate = vsParent;
+        }
+      });
+      return raw;
+    })(),
     attributes: source.attributes || [],
     productStatus: resolveProductStatus(),
     directSale: source.directSale ?? true,

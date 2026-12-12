@@ -42,6 +42,7 @@ const normalizePosProduct = (p) => {
       conversionUnits: rawConvUnits.map((u) => ({
         unitName: u.UnitName ?? u.unitName ?? u.name ?? '',
         convertValue: u.ConvertValue ?? u.convertValue ?? 1,
+        convertFrom: u.ConvertFrom ?? u.convertFrom ?? '',
         price: u.Price ?? u.price ?? 0,
       })),
       hasMultipleUnits: rawConvUnits.length > 0,

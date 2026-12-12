@@ -433,6 +433,13 @@ const UnitManagement = ({ f }) => (
                     baseMultiplier(f.form.conversionUnits, f.form.baseUnit?.name, unit.name) ||
                     Number(unit.rate || unit.convertValue) ||
                     1;
+                  // Hệ số hiển thị so với đơn vị cha (form đã normalize convertValue về đơn vị cha)
+                  const parentName = unit.convertFrom || f.form.baseUnit?.name;
+                  const parentMult =
+                    baseMultiplier(f.form.conversionUnits, f.form.baseUnit?.name, parentName) || 1;
+                  const shownVsParent =
+                    Number(unit.convertValue) ||
+                    Math.round((mult / parentMult) * 100) / 100;
                   return (
                   <tr key={unit.id} className="transition-colors hover:bg-blue-50/50 dark:hover:bg-[#333333]/50">
                     <td className="px-4 py-3">
@@ -444,7 +451,7 @@ const UnitManagement = ({ f }) => (
                       1 <span className="font-semibold text-slate-900 dark:text-[#e5e5e5]">{unit.name}</span>
                       <span className="mx-1.5 text-slate-300 dark:text-[#666666]">=</span>
                       <span className="font-semibold text-slate-900 dark:text-[#e5e5e5]">
-                        {unit.rate || unit.convertValue}
+                        {shownVsParent}
                       </span>{' '}
                       <span className="text-slate-500 dark:text-[#999999]">
                         {unit.convertFrom || f.form.baseUnit?.name || 'Cái'}

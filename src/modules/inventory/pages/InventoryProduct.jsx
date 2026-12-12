@@ -264,6 +264,7 @@ export const ProductManagement = () => {
                 <Icon name="upload_file" className="text-sm" /> Nhập từ Excel
               </button>
             )}
+            {/* Ẩn nút Thêm mới theo yêu cầu (2026-12-12), bỏ block comment để hiện lại:
             {hasPermission(user, 'PRODUCT_CREATE') && (
               <button
                 type="button"
@@ -275,7 +276,7 @@ export const ProductManagement = () => {
             >
               <Icon name="add" className="text-sm" /> Thêm mới
             </button>
-            )}
+            )} */}
           </div>
         </div>
 

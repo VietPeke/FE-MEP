@@ -28,4 +28,18 @@ describe('conversion unit payload', () => {
       ['thùng', 12],
     ]);
   });
+
+  it('keeps the parent unit in convertFrom so POS shows the configured formula', () => {
+    const payload = createProductPayload(
+      form([
+        { name: 'kg', convertValue: 10, convertFrom: 'lang', rate: 10, price: 0, directSale: true },
+        { name: 'tui', convertValue: 15, convertFrom: 'kg', rate: 150, price: 0, directSale: true },
+      ])
+    );
+
+    expect(payload.conversionUnits.map((u) => [u.name, u.convertFrom])).toEqual([
+      ['kg', 'lang'],
+      ['tui', 'kg'],
+    ]);
+  });
 });

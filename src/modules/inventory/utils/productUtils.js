@@ -135,8 +135,7 @@ export const buildSpecification = (form) => {
   return unit ? `${sizeText} ${unit}` : sizeText;
 };
 
-// shortcut: bảng product_conversion_units chỉ có hệ số so với đơn vị cơ bản, nên quy đổi chuỗi
-// (thùng -> bịch -> cái) bị dẹt về cái khi lưu; nâng cấp khi thêm cột convert_from.
+// rate lưu DB = hệ số quy đổi về đơn vị cơ bản; convertFrom = đơn vị cha người dùng chọn (để hiển thị).
 const toBaseRate = (units, baseName, name, visited = new Set()) => {
   if (!name || name === baseName) return name ? 1 : null;
   const unit = (units || []).find((u) => u.name === name);
@@ -150,6 +149,7 @@ const buildConversionUnits = (form) =>
   (form.conversionUnits || []).map((u) => ({
     name: u.name || '',
     rate: toBaseRate(form.conversionUnits, form.baseUnit?.name, u.name) ?? (Number(u.rate) || 1),
+    convertFrom: u.convertFrom || form.baseUnit?.name || '',
     price: Number(u.price) || 0,
     directSale: u.directSale !== false,
   }));
