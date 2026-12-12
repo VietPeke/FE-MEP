@@ -30,6 +30,10 @@ export const getProductsLookup = (filters = {}) => {
   return apiGet(`${ENDPOINTS.INVENTORY.GET_PRODUCTS_LOOKUP}${buildQueryString(filters)}`);
 };
 
+export const lookupProductsByCodes = (productCodes) => {
+  return apiPost(ENDPOINTS.INVENTORY.LOOKUP_PRODUCTS_BY_CODES, { productCodes });
+};
+
 export const searchProducts = (filters = {}) => {
   return apiGet(`${ENDPOINTS.INVENTORY.SEARCH_PRODUCTS}${buildQueryString(filters)}`);
 };

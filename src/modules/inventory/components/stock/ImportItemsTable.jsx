@@ -1,9 +1,10 @@
 import { Plus, FileSpreadsheet, Download, Trash2 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ProductSearchInput } from './ProductSearchInput';
 import { Button } from '../../../../shared/components/Button';
 import IconButton from '../../../../shared/components/IconButton';
 import { Table } from '../../../../shared/components/Table';
+import { lookupProductsByCodes } from '../../services/inventoryService';
 import { downloadExcelTemplate, parseImportExcelFile } from '../../utils/excelTemplate';
 import { createProductIndexes, normalizeProductCode } from '../../utils/stockImportUtils';
 
@@ -23,8 +24,8 @@ export const ImportItemsTable = ({
   const fileInputRef = useRef(null);
   const [importError, setImportError] = useState('');
   const [importWarning, setImportWarning] = useState('');
+  const [isMatchingProducts, setIsMatchingProducts] = useState(false);
   const [page, setPage] = useState(0);
-  const productIndexes = useMemo(() => createProductIndexes(products), [products]);
   const pageCount = Math.ceil(items.length / PAGE_SIZE);
   const currentPage = Math.min(page, Math.max(pageCount - 1, 0));
   const pageStart = currentPage * PAGE_SIZE;
@@ -45,6 +46,29 @@ export const ImportItemsTable = ({
       return;
     }
 
+    setImportWarning('Đang đối chiếu mã hàng với danh mục...');
+    setIsMatchingProducts(true);
+    let importProductIndexes;
+    try {
+      const productCodes = [
+        ...new Set(result.data.map((row) => normalizeProductCode(row.productCode)).filter(Boolean)),
+      ];
+      const lookupResponse = await lookupProductsByCodes(productCodes);
+      const lookupSuccess = lookupResponse?.success ?? lookupResponse?.Success;
+      const matchedProducts = lookupResponse?.data ?? lookupResponse?.Data;
+      if (lookupSuccess !== true || !Array.isArray(matchedProducts)) {
+        throw new Error(lookupResponse?.message || lookupResponse?.Message || 'Phản hồi tra cứu không hợp lệ.');
+      }
+      importProductIndexes = createProductIndexes([...products, ...matchedProducts]);
+    } catch (error) {
+      setImportError(`Không thể đối chiếu mã hàng với danh mục: ${error.message}`);
+      setImportWarning('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    } finally {
+      setIsMatchingProducts(false);
+    }
+
     const importRows = [];
     const notFoundList = [];
     const nameMismatchErrors = [];
@@ -52,7 +76,7 @@ export const ImportItemsTable = ({
     const duplicateNameErrors = [];
 
     for (const row of result.data) {
-      const matchedProduct = productIndexes.byCode.get(normalizeProductCode(row.productCode));
+      const matchedProduct = importProductIndexes.byCode.get(normalizeProductCode(row.productCode));
 
       if (matchedProduct) {
         // Bước 2: Kiểm tra bất nhất Mã hàng vs Tên hàng giữa Excel và DB
@@ -80,7 +104,7 @@ export const ImportItemsTable = ({
         // Bước 3: Mã chưa có trong DB -> kiểm tra Tên có bị trùng với sản phẩm khác không
         const excelName = (row.productName || '').trim().toLowerCase();
         if (excelName) {
-          const existingByName = productIndexes.byName.get(excelName);
+          const existingByName = importProductIndexes.byName.get(excelName);
           if (existingByName) {
             duplicateNameErrors.push(
               `Dòng có mã ${row.productCode}: Tên sản phẩm "${row.productName}" ` +
@@ -349,6 +373,7 @@ export const ImportItemsTable = ({
             accept=".xlsx, .xls, .csv"
             className="hidden"
             id="excel-upload"
+            disabled={isMatchingProducts}
             onChange={handleFileChange}
           />
           <label
@@ -356,7 +381,7 @@ export const ImportItemsTable = ({
             className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-[#404040] dark:bg-[#1a1a1a] dark:text-[#b3b3b3] dark:hover:bg-[#333333]"
           >
             <FileSpreadsheet size={16} />
-            Import Excel
+            {isMatchingProducts ? 'Đang đối chiếu mã hàng...' : 'Import Excel'}
           </label>
           <button
             type="button"

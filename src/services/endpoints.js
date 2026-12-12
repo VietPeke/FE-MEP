@@ -57,6 +57,7 @@ export const ENDPOINTS = {
     // ================= Products =================
     GET_PRODUCTS: '/api/Products',
     GET_PRODUCTS_LOOKUP: '/api/Products/lookup',
+    LOOKUP_PRODUCTS_BY_CODES: '/api/Products/lookup-by-codes',
     SEARCH_PRODUCTS: '/api/Products/search',
     CREATE_PRODUCT: '/api/Products',
     GET_PRODUCT: (id) => `/api/Products/${id}`,
