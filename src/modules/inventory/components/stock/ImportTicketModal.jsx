@@ -13,6 +13,7 @@ import {
 import { getSuppliers } from '../../services/supplierService';
 import { createProduct } from '../../services/productService';
 import { EditProductModal } from '../product/EditProductModal';
+import { mergeImportedRows } from '../../utils/stockImportUtils';
 
 const formatCurrency = (val) => {
   const num = Number(val || 0);
@@ -128,46 +129,9 @@ export const ImportTicketModal = ({ isOpen, onClose, onSuccess }) => {
 
   const handleImportRows = useCallback((rows) => {
     if (!rows || rows.length === 0) return;
-    setItems((current) => {
-      const updated = [...current];
-      for (const row of rows) {
-        if (!row) continue;
-        const matched = row.matchedProduct;
-        let key, importItem;
-        if (matched) {
-          key = getItemKey(matched);
-          importItem = {
-            ...matched,
-            id: key,
-            quantity: Number(row.quantity || 0),
-            costPrice: Number(row.costPrice || 0),
-          };
-        } else {
-          key = row.productCode || `new-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-          importItem = {
-            id: key,
-            _isNew: true,
-            productCode: row.productCode || '',
-            productName: row.productName || '',
-            unitName: row.unitName || row.unit || '',
-            unit: row.unitName || row.unit || '',
-            quantity: Number(row.quantity || 0),
-            costPrice: Number(row.costPrice || 0),
-          };
-        }
-        const existingIdx = updated.findIndex((i) => (key ? getItemKey(i) === key : false));
-        if (existingIdx >= 0) {
-          updated[existingIdx] = {
-            ...updated[existingIdx],
-            quantity: Number(row.quantity || 0),
-            costPrice: Number(row.costPrice || 0),
-          };
-        } else {
-          updated.push(importItem);
-        }
-      }
-      return updated;
-    });
+    setItems((current) =>
+      mergeImportedRows(current, rows, { markNewProducts: true, replaceExisting: true })
+    );
   }, []);
 
   const totals = useMemo(
@@ -316,10 +280,20 @@ export const ImportTicketModal = ({ isOpen, onClose, onSuccess }) => {
           const mapped = validRows.map((row) => ({
             productCode: row.maSanPham || '',
             productName: row.tenSanPham || '',
+            unitName: row.donViTinh || '',
             quantity: Number(row.soLuong || 0),
             costPrice: Number(row.donGiaNhap || 0),
             note: row.ghiChu || '',
             unit: row.donViTinh || '',
+            matchedProduct: row.resolvedProductId
+              ? {
+                  productId: row.resolvedProductId,
+                  productCode: row.maSanPham || '',
+                  productName: row.tenSanPham || '',
+                  unitName: row.donViTinh || '',
+                  unit: row.donViTinh || '',
+                }
+              : null,
           }));
           handleImportRows(mapped);
         }

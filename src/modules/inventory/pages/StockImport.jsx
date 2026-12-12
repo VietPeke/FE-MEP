@@ -17,6 +17,7 @@ import { Modal } from '../../../shared/components/Modal';
 import Icon from '../../../shared/components/Icon';
 import { useAuth } from '../../../shared/hooks/useAuth';
 import { hasAnyPermission } from '../../../shared/utils/permissions';
+import { mergeImportedRows } from '../utils/stockImportUtils';
 
 const fallbackProducts = [
   {
@@ -166,55 +167,7 @@ export const StockImport = () => {
 
   const handleImportRows = useCallback((rows) => {
     if (!rows || rows.length === 0) return;
-
-    setItems((current) => {
-      const updated = [...current];
-
-      for (const row of rows) {
-        if (!row) continue;
-
-        const matched = row.matchedProduct;
-        let key;
-        let importItem;
-
-        if (matched) {
-          key = getItemKey(matched);
-          importItem = {
-            ...matched,
-            id: key,
-            quantity: Number(row.quantity || 0),
-            costPrice: Number(row.costPrice || 0),
-          };
-        } else {
-          key = row.productCode || `new-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-          importItem = {
-            id: key,
-            productCode: row.productCode || '',
-            productName: row.productName || '',
-            unitName: row.unitName || row.unit || '',
-            unit: row.unitName || row.unit || '',
-            quantity: Number(row.quantity || 0),
-            costPrice: Number(row.costPrice || 0),
-          };
-        }
-
-        const existingIdx = updated.findIndex((i) =>
-          key ? getItemKey(i) === key : false
-        );
-
-        if (existingIdx >= 0) {
-          updated[existingIdx] = {
-            ...updated[existingIdx],
-            quantity: Number(row.quantity || 0),
-            costPrice: Number(row.costPrice || 0),
-          };
-        } else {
-          updated.push(importItem);
-        }
-      }
-
-      return updated;
-    });
+    setItems((current) => mergeImportedRows(current, rows, { replaceExisting: true }));
 
     // setStatus({ type: 'success', message: msg }); removed to hide notification
   }, []);
