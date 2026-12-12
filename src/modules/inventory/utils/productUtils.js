@@ -44,6 +44,7 @@ const isInactiveValue = (value) => {
 };
 
 export const isProductActive = (row = {}) => {
+  if (!(Number(row.salePrice) > 0)) return false;
   // Dùng productStatus làm nguồn chính (đã được normalizeProduct chuẩn hóa)
   if (row.productStatus === 'inactive') return false;
   if (row.productStatus === 'active') return true;

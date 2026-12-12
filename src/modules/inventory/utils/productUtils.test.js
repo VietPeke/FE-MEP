@@ -1,4 +1,4 @@
-import { createProductPayload } from './productUtils';
+import { createProductPayload, isProductActive } from './productUtils';
 
 const form = (conversionUnits) => ({
   name: 'Bột mì',
@@ -13,6 +13,12 @@ describe('conversion unit payload', () => {
     );
 
     expect(payload.conversionUnits[0].rate).toBe(3);
+  });
+
+  test('treats a product without a positive sale price as inactive', () => {
+    expect(isProductActive({ productStatus: 'active', salePrice: 0 })).toBe(false);
+    expect(isProductActive({ productStatus: 'active' })).toBe(false);
+    expect(isProductActive({ productStatus: 'active', salePrice: 100 })).toBe(true);
   });
 
   it('flattens a chained conversion (thùng -> bịch -> cái) onto the base unit', () => {

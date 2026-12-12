@@ -131,6 +131,17 @@ export const useProductList = (queryParams) => {
       alert('Chỉ được thao tác tối đa 500 sản phẩm mỗi lần. Vui lòng chọn ít hơn.');
       return false;
     }
+    if (
+      targetStatus &&
+      products.some(
+        (product) =>
+          selectedIds.includes(product.productId || product.id) &&
+          Number(product.salePrice) <= 0
+      )
+    ) {
+      alert('Không thể mở bán hàng hóa chưa có giá bán lớn hơn 0.');
+      return false;
+    }
     const previousProducts = [...products];
     setProducts((prev) =>
       prev.map((p) =>
