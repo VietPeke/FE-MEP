@@ -276,18 +276,6 @@ export const ProductManagement = () => {
                 <Icon name="upload_file" className="text-sm" /> Nhập từ Excel
               </button>
             )}
-            {hasPermission(user, 'PRODUCT_CREATE') && (
-              <button
-                type="button"
-                className="flex items-center gap-1 rounded-lg bg-[#004785] px-4 py-2 text-sm font-bold text-white hover:bg-black"
-                onClick={() => {
-                setProductToEdit(null);
-                setEditModalOpen(true);
-              }}
-            >
-              <Icon name="add" className="text-sm" /> Thêm mới
-            </button>
-            )}
           </div>
         </div>
 

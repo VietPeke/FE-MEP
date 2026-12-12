@@ -175,9 +175,11 @@ export const ImportItemsTable = ({
     {
       key: 'index',
       header: 'STT',
-      width: 48,
+      width: 64,
       align: 'center',
-      render: (_, __, rowIdx) => pageStart + rowIdx + 1,
+      render: (_, __, rowIdx) => (
+        <span className="whitespace-nowrap tabular-nums">{pageStart + rowIdx + 1}</span>
+      ),
     },
     {
       key: 'productCode',
