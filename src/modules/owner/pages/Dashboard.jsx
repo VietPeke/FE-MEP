@@ -365,9 +365,6 @@ const OwnerDashboard = () => {
                     <p className="text-xs font-black text-slate-800 dark:text-[#e5e5e5]">
                       {fmtVND(c.totalSpent, true)}
                     </p>
-                    {c.totalDebt > 0 && (
-                      <p className="text-[10px] text-red-500">Nợ {fmtVND(c.totalDebt, true)}</p>
-                    )}
                   </div>
                 </div>
               ))}
