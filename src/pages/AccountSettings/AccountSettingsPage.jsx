@@ -206,172 +206,133 @@ const AccountSettingsPage = () => {
   const avatarLetter = displayName.charAt(0).toUpperCase();
   const roles = profile.roles || (user?.roles ? user.roles : user?.role ? [user.role] : []);
   const email = profile.email || user?.email || '';
-
-  const infoTiles = [
-    {
-      icon: 'mail',
-      label: 'Email đăng nhập',
-      value: email || '—',
-      tone: 'text-[#004785] bg-[#004785]/10',
-    },
-    {
-      icon: 'shield',
-      label: 'Vai trò',
-      node:
-        roles.length > 0 ? (
-          <div className="flex flex-wrap gap-1">
-            {roles.map((role) => (
-              <Badge key={role} variant="primary" size="sm">
-                {role}
-              </Badge>
-            ))}
-          </div>
-        ) : (
-          <span className="text-slate-400 dark:text-[#808080]">—</span>
-        ),
-      tone: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40',
-    },
-    {
-      icon: 'verified_user',
-      label: 'Trạng thái',
-      node: (
-        <Badge variant={getStatusBadgeVariant(profile.status)} size="sm">
-          {formatAccountStatus(profile.status)}
-        </Badge>
-      ),
-      tone: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40',
-    },
-  ];
+  const joinedAt = profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('vi-VN') : null;
 
   return (
     <>
-      <div className="animate-fade-in mx-auto w-full max-w-3xl space-y-6 pb-12">
-        {/* ── Profile hero card ── */}
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-[#333333] dark:bg-[#0f0f0f]">
-          {/* Banner */}
-          <div className="relative h-28 bg-gradient-to-br from-[#004785] via-[#0a5da0] to-[#1a7fd4]">
-            <div className="absolute inset-0 opacity-20 [background-image:radial-gradient(circle_at_20%_20%,white_1px,transparent_1px)] [background-size:18px_18px]" />
-            <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-            <div className="absolute right-24 top-10 h-20 w-20 rounded-full bg-white/10 blur-xl" />
-          </div>
+      <div className="animate-fade-in mx-auto w-full max-w-4xl pb-12">
+        {/* ── Page header ── */}
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-[#e5e5e5]">Cài đặt tài khoản</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-[#999999]">Quản lý thông tin cá nhân và bảo mật của bạn</p>
+        </div>
 
-          {/* Avatar + name overlapping banner */}
-          <div className="px-6 sm:px-8">
-            <div className="-mt-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="flex items-end gap-4">
-                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#004785] to-[#1a7fd4] text-4xl font-extrabold text-white shadow-lg ring-4 ring-white dark:ring-[#0f0f0f]">
-                  {avatarLetter}
-                </div>
-                <div className="pb-1">
-                  <h2 className="text-xl font-bold leading-tight text-slate-900 dark:text-[#e5e5e5]">{displayName}</h2>
-                  <p className="text-sm text-slate-500 dark:text-[#999999]">{email}</p>
-                </div>
+        <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+          {/* ── Left: identity summary ── */}
+          <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#333333] dark:bg-[#0f0f0f]">
+            <div className="flex flex-col items-center text-center">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#004785] to-[#1a7fd4] text-3xl font-bold text-white shadow-md">
+                {avatarLetter}
               </div>
-              <div className="flex flex-wrap gap-1.5 pb-2">
+              <h2 className="mt-4 text-lg font-bold text-slate-900 dark:text-[#e5e5e5]">{displayName}</h2>
+              <p className="mt-0.5 max-w-full break-all text-sm text-slate-500 dark:text-[#999999]">{email || '—'}</p>
+
+              <div className="mt-3 flex flex-wrap justify-center gap-1.5">
                 {roles.map((role) => (
                   <span
                     key={role}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#004785]/10 px-3 py-1 text-xs font-semibold text-[#004785] dark:bg-blue-950/50 dark:text-blue-300"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#004785]/10 px-2.5 py-1 text-xs font-semibold text-[#004785] dark:bg-blue-950/50 dark:text-blue-300"
                   >
                     <Icon name="workspace_premium" size={12} />
                     {role}
                   </span>
                 ))}
+                <Badge variant={getStatusBadgeVariant(profile.status)} size="sm">
+                  {formatAccountStatus(profile.status)}
+                </Badge>
               </div>
             </div>
 
-            {/* Info tiles */}
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              {infoTiles.map((tile) => (
-                <div
-                  key={tile.label}
-                  className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-[#2a2a2a] dark:bg-[#161616]"
-                >
-                  <div className={`mb-2.5 inline-flex h-9 w-9 items-center justify-center rounded-xl ${tile.tone}`}>
-                    <Icon name={tile.icon} size={18} />
+            {joinedAt && (
+              <div className="mt-6 flex items-center justify-center gap-2 border-t border-slate-100 pt-4 text-xs text-slate-400 dark:border-[#2a2a2a] dark:text-[#808080]">
+                <Icon name="calendar_today" size={14} />
+                Tham gia từ {joinedAt}
+              </div>
+            )}
+          </aside>
+
+          {/* ── Right: editable sections ── */}
+          <div className="space-y-6">
+            {/* Profile section */}
+            <section className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-[#333333] dark:bg-[#0f0f0f]">
+              <div className="border-b border-slate-100 px-6 py-4 dark:border-[#2a2a2a]">
+                <h3 className="text-base font-bold text-slate-900 dark:text-[#e5e5e5]">Thông tin cá nhân</h3>
+                <p className="text-xs text-slate-500 dark:text-[#999999]">Cập nhật họ tên và số điện thoại liên hệ</p>
+              </div>
+
+              <div className="p-6">
+                {profileLoading ? (
+                  <div className="flex justify-center py-8">
+                    <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#004785] border-t-transparent" />
                   </div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-[#808080]">
-                    {tile.label}
-                  </p>
-                  <div className="mt-1 text-sm font-medium text-slate-800 dark:text-[#e5e5e5]">
-                    {tile.node || tile.value}
+                ) : (
+                  <>
+                    <div className="space-y-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <FieldInput
+                          label="Họ và tên"
+                          value={profile.fullName || ''}
+                          onChange={(e) => setProfileField('fullName', e.target.value)}
+                          error={profileErrors.fullName}
+                          placeholder="Nhập họ và tên"
+                        />
+                        <FieldInput
+                          label="Số điện thoại"
+                          value={profile.phoneNumber || ''}
+                          onChange={(e) => setProfileField('phoneNumber', e.target.value)}
+                          error={profileErrors.phoneNumber}
+                          placeholder="0xxxxxxxxx"
+                        />
+                      </div>
+                      <FieldInput label="Email" value={email} disabled />
+                    </div>
+
+                    <div className="mt-2">
+                      <AlertBanner message={profileMessage} />
+                    </div>
+
+                    <div className="mt-5 flex justify-end border-t border-slate-100 pt-5 dark:border-[#2a2a2a]">
+                      <Button variant="primary" onClick={saveProfile} loading={profileSaving} size="md" className="px-6">
+                        <span className="flex items-center gap-2">
+                          <Icon name="save" size={16} />
+                          Lưu thay đổi
+                        </span>
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
+
+            {/* Security section */}
+            <section className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-[#333333] dark:bg-[#0f0f0f]">
+              <div className="border-b border-slate-100 px-6 py-4 dark:border-[#2a2a2a]">
+                <h3 className="text-base font-bold text-slate-900 dark:text-[#e5e5e5]">Bảo mật</h3>
+                <p className="text-xs text-slate-500 dark:text-[#999999]">Quản lý mật khẩu đăng nhập của bạn</p>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 p-6">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
+                    <Icon name="lock" size={18} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800 dark:text-[#e5e5e5]">Mật khẩu</p>
+                    <p className="text-xs text-slate-500 dark:text-[#999999]">Nên đổi mật khẩu định kỳ để bảo vệ tài khoản</p>
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* ── Editable profile card ── */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#333333] dark:bg-[#0f0f0f] sm:p-8">
-          <div className="mb-5 flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#004785]/10 text-[#004785] dark:bg-blue-950/50 dark:text-blue-300">
-              <Icon name="person" size={18} />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-[#e5e5e5]">Thông tin cá nhân</h3>
-              <p className="text-xs text-slate-500 dark:text-[#999999]">Cập nhật họ tên và số điện thoại của bạn</p>
-            </div>
-          </div>
-
-          {profileLoading ? (
-            <div className="flex justify-center py-10">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#004785] border-t-transparent" />
-            </div>
-          ) : (
-            <>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FieldInput
-                  label="Họ và tên"
-                  value={profile.fullName || ''}
-                  onChange={(e) => setProfileField('fullName', e.target.value)}
-                  error={profileErrors.fullName}
-                  placeholder="Nhập họ và tên"
-                />
-                <FieldInput
-                  label="Số điện thoại"
-                  value={profile.phoneNumber || ''}
-                  onChange={(e) => setProfileField('phoneNumber', e.target.value)}
-                  error={profileErrors.phoneNumber}
-                  placeholder="0xxxxxxxxx"
-                />
-              </div>
-
-              <AlertBanner message={profileMessage} />
-
-              <div className="mt-5 flex justify-end border-t border-slate-100 pt-5 dark:border-[#2a2a2a]">
-                <Button variant="primary" onClick={saveProfile} loading={profileSaving} size="md" className="px-6">
-                  <span className="flex items-center gap-2">
-                    <Icon name="save" size={16} />
-                    Lưu thay đổi
-                  </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsPasswordModalOpen(true)}
+                  size="md"
+                  className="shrink-0"
+                >
+                  Đổi mật khẩu
                 </Button>
               </div>
-            </>
-          )}
-        </div>
-
-        {/* ── Security card ── */}
-        <div className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#333333] dark:bg-[#0f0f0f] sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
-              <Icon name="lock" size={20} />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-[#e5e5e5]">Bảo mật</h3>
-              <p className="text-xs text-slate-500 dark:text-[#999999]">Đổi mật khẩu định kỳ để bảo vệ tài khoản</p>
-            </div>
+            </section>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setIsPasswordModalOpen(true)}
-            size="md"
-            className="flex items-center justify-center gap-2 sm:w-auto"
-          >
-            <Icon name="shield" size={16} />
-            Đổi mật khẩu
-          </Button>
         </div>
       </div>
 
