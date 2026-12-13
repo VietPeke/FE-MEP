@@ -452,6 +452,8 @@ export const OwnerReports = () => {
             items={productProfitItems}
             totals={productProfitTotals}
             isLoading={loadingProductProfit}
+            fromDate={fromDate}
+            toDate={toDate}
           />
         )}
         {selectedReport === 'supplier-detail' && (

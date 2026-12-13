@@ -5,11 +5,13 @@ import { Table } from '../../../shared/components/Table';
 import { formatCurrency } from '../../../shared/utils/formatCurrency';
 import { PRODUCT_PROFIT_COLUMNS } from '../constraints/reportConstants';
 import { ProductProfitHelpModal } from './ProductProfitHelpModal';
+import { ProductSalesHistoryModal } from './ProductSalesHistoryModal';
 
-export const ProductProfitReport = ({ data, items, totals, isLoading }) => {
+export const ProductProfitReport = ({ data, items, totals, isLoading, fromDate, toDate }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [showHelp, setShowHelp] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
 
   const allItems = useMemo(() => items || [], [items]);
   const totalPages = Math.ceil(allItems.length / pageSize) || 1;
@@ -61,6 +63,8 @@ export const ProductProfitReport = ({ data, items, totals, isLoading }) => {
           data={paginatedItems}
           loading={isLoading}
           emptyMessage="Không có dữ liệu kinh doanh"
+          onClickRow={(row) => row.productId && setSelectedProduct(row)}
+          getRowKey={(row) => row.productId || row.productCode}
         />
         {allItems.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3 dark:border-[#333333] dark:bg-[#0f0f0f]">
@@ -89,6 +93,14 @@ export const ProductProfitReport = ({ data, items, totals, isLoading }) => {
       </Card>
 
       <ProductProfitHelpModal isOpen={showHelp} onClose={() => setShowHelp(false)} />
+      <ProductSalesHistoryModal
+        isOpen={!!selectedProduct}
+        onClose={() => setSelectedProduct(null)}
+        productId={selectedProduct?.productId}
+        productName={selectedProduct?.productName}
+        fromDate={fromDate}
+        toDate={toDate}
+      />
     </>
   );
 };

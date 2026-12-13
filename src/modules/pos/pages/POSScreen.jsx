@@ -443,10 +443,8 @@ const POSScreen = () => {
   const hasCash = payLines.some(l => l.method === 'Cash');
   const isPaymentValid = totalPaid > 0 && (hasCash ? totalPaid >= finalTotal : Math.abs(totalPaid - finalTotal) <= 1);
 
-  // Lấy active shift: ưu tiên localStorage, nếu thiếu thì refresh từ BE
+  // Luôn xác nhận ca từ BE vì localStorage có thể stale sau khi ca được chốt ở máy khác.
   const resolveActiveShift = async () => {
-    const cached = JSON.parse(localStorage.getItem('pos_active_shift') || 'null');
-    if (cached?.id) return cached;
     return await refreshActiveShift();
   };
 

@@ -153,7 +153,8 @@ export const ProductTable = ({
           const isExpanded = expandedId === (row.id || row.productId);
           const currentId = row.id || row.productId;
           const isSelected = selectedIds.includes(currentId);
-          const rowActive = isProductActive(row);
+          const hasSalePrice = Number(row.salePrice) > 0;
+          const rowActive = hasSalePrice && isProductActive(row);
           return (
             <Fragment key={currentId}>
               <tr
@@ -213,9 +214,14 @@ export const ProductTable = ({
                   {row.shelfLocation || row.location || '---'}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-center">
-                  <div onClick={(e) => e.stopPropagation()}>
+                  <div
+                    title={hasSalePrice ? undefined : 'Cần có giá bán lớn hơn 0 để bật bán'}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <Toggle
                       checked={rowActive}
+                      disabled={!hasSalePrice}
+                      ariaLabel={`Trạng thái bán ${row.productCode || row.productName || ''}`}
                       onChange={(newChecked) => onToggleStatus?.(currentId, newChecked)}
                     />
                   </div>

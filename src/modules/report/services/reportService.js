@@ -37,6 +37,18 @@ export const getProductProfitReport = (payload) => {
 };
 
 /**
+ * 5b. Lịch sử bán của một sản phẩm (drill-down)
+ */
+export const getProductSalesHistory = (productId, params = {}) => {
+  const clean = {};
+  if (params.fromDate) clean.fromDate = new Date(params.fromDate).toLocaleDateString('sv-SE');
+  if (params.toDate) clean.toDate = new Date(params.toDate).toLocaleDateString('sv-SE');
+  const qs = new URLSearchParams(clean).toString();
+  const url = `${ENDPOINTS.REPORTS.PRODUCT_SALES_HISTORY(productId)}${qs ? '?' + qs : ''}`;
+  return apiGet(url);
+};
+
+/**
  * 6. Chi tiết nhà cung cấp (Công nợ / Lịch sử nhập)
  */
 export const getSupplierDetailReport = (payload) => {

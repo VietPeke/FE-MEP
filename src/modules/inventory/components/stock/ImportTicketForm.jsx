@@ -58,6 +58,7 @@ export const ImportTicketForm = ({
   const [newTypeMap, setNewTypeMap] = useState(1);
 
   const allTypes = [...DEFAULT_TYPES, ...customTypes];
+  const missingSupplier = inwardType === 1 && !selectedSupplier?.id;
 
   const filteredSuppliers = supplierSearch.trim()
     ? suppliers.filter((s) =>
@@ -238,10 +239,15 @@ export const ImportTicketForm = ({
           </div>
 
           <div className="space-y-2 pt-1">
+            {missingSupplier && (
+              <p className="text-sm font-medium text-red-600" role="alert">
+                Chọn nhà cung cấp để hoàn tất phiếu nhập mua.
+              </p>
+            )}
             <Button
               variant="success"
               onClick={() => onSubmit(false)}
-              disabled={isSubmitting}
+              disabled={isSubmitting || missingSupplier}
               className="flex w-full items-center justify-center gap-2"
             >
               <CheckCircle2 size={18} />
@@ -252,7 +258,7 @@ export const ImportTicketForm = ({
               variant="outline"
               size="sm"
               onClick={() => onSubmit(true)}
-              disabled={isSubmitting}
+              disabled={isSubmitting || missingSupplier}
               className="flex w-full items-center justify-center gap-1.5"
             >
               <Clock size={16} className="text-amber-500" />

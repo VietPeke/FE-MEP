@@ -3,15 +3,16 @@ import { getShifts } from '../services/posService';
 
 const STORAGE_KEY = 'pos_active_shift';
 
-// Ca quá 24 giờ coi như "kẹt" / bị bỏ quên → bỏ qua, không dùng và clear khỏi localStorage.
-const MAX_SHIFT_AGE_HOURS = 24;
-
+// Ca đã qua ngày theo giờ Việt Nam (UTC+7) được coi là ca cũ.
 const isStaleShift = (startedAt) => {
   if (!startedAt) return true;
-  const t = new Date(startedAt).getTime();
-  if (Number.isNaN(t)) return true;
-  const ageHours = (Date.now() - t) / (1000 * 60 * 60);
-  return ageHours > MAX_SHIFT_AGE_HOURS;
+  const t = new Date(startedAt);
+  if (Number.isNaN(t.getTime())) return true;
+  const vietnamDate = (date) => {
+    const shifted = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+    return shifted.toISOString().slice(0, 10);
+  };
+  return vietnamDate(t) !== vietnamDate(new Date());
 };
 
 const isFreshShift = (startedAt) => !isStaleShift(startedAt);
@@ -25,7 +26,7 @@ const isFreshShift = (startedAt) => !isStaleShift(startedAt);
  *   - Lấy GET /pos/shifts?status=OPEN
  *   - BE trả về ca OPEN của chi nhánh hiện tại (không filter theo user)
  *   - Bất kỳ user nào trong chi nhánh đều có thể bán hàng trong ca này
- *   - Bỏ qua ca quá 24 giờ (coi như kẹt, không dùng)
+ *   - Bỏ qua ca đã sang ngày mới theo giờ Việt Nam
  *   - Lưu object { id, shiftCode, openingBalance } vào localStorage
  *   - Nếu không có ca nào → set null
  */
@@ -44,21 +45,16 @@ export const useActiveShift = ({ enabled = true } = {}) => {
   });
   const [loading, setLoading] = useState(false);
 
-  // Dùng ref để refresh không phụ thuộc vào activeShift (tránh vòng lặp:
-  // clear → activeShift đổi → refresh chạy → re-fetch từ BE → set lại shift)
-  const activeShiftRef = useRef(activeShift);
-  activeShiftRef.current = activeShift;
-
   const refresh = useCallback(async () => {
     if (!enabled) return null;
     setLoading(true);
     try {
       const res = await getShifts({ status: 'OPEN', pageSize: 10 });
       const items = res?.data?.items || res?.items || res?.data || [];
-      // Cash Session model: BE la nguon that - ca BE tra ve status=OPEN thi dung, KE CA mo qua 24h.
-      // (Luoc loc 24h o day tung chan thanh toan khi mot mo ca buoi sang van con mo sang hom sau.
-      //  Nganh ca keo dai thuoc ve trang "Quan ly ca ban", khong phai POS tu chan.)
-      const open = Array.isArray(items) && items.length > 0 ? items[0] : null;
+      // Cash Session model: BE là nguồn thật. Ca đã sang ngày mới không còn hợp lệ ở POS.
+      const open = Array.isArray(items)
+        ? items.find((item) => isFreshShift(item.startedAt || item.startTime || item.createdAt))
+        : null;
       if (open) {
         const mapped = {
           id: open.shiftId || open.id,
@@ -83,7 +79,9 @@ export const useActiveShift = ({ enabled = true } = {}) => {
       return null;
     } catch (err) {
       console.warn('Không thể refresh active shift:', err?.message || err);
-      return activeShiftRef.current;
+      localStorage.removeItem(STORAGE_KEY);
+      setActiveShift(null);
+      return null;
     } finally {
       setLoading(false);
     }

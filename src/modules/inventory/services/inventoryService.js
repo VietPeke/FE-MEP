@@ -30,6 +30,32 @@ export const getProductsLookup = (filters = {}) => {
   return apiGet(`${ENDPOINTS.INVENTORY.GET_PRODUCTS_LOOKUP}${buildQueryString(filters)}`);
 };
 
+export const lookupProductsByCodes = (productCodes) => {
+  return apiPost(ENDPOINTS.INVENTORY.LOOKUP_PRODUCTS_BY_CODES, { productCodes }).catch(async (error) => {
+    if (error?.status !== 405) throw error;
+
+    const pageSize = 500;
+    const products = [];
+    for (let pageNumber = 1; ; pageNumber += 1) {
+      const response = await getProductsLookup({ pageNumber, pageSize });
+      const data = response?.data ?? response?.Data;
+      const pageItems = Array.isArray(data) ? data : data?.items ?? data?.Items;
+      if (!Array.isArray(pageItems)) {
+        throw new Error('Phản hồi tra cứu sản phẩm theo trang không hợp lệ.');
+      }
+
+      products.push(...pageItems);
+      if (pageItems.length < pageSize) {
+        return {
+          success: true,
+          message: 'Products retrieved through paginated lookup.',
+          data: products,
+        };
+      }
+    }
+  });
+};
+
 export const searchProducts = (filters = {}) => {
   return apiGet(`${ENDPOINTS.INVENTORY.SEARCH_PRODUCTS}${buildQueryString(filters)}`);
 };
@@ -90,7 +116,7 @@ export const getInwardInventory = (id) => {
 };
 
 export const createInwardInventory = (payload) => {
-  return apiPost(ENDPOINTS.INVENTORY.CREATE_INWARD_INVENTORY, payload);
+  return apiPost(ENDPOINTS.INVENTORY.CREATE_INWARD_INVENTORY, payload, { timeout: 300000 });
 };
 
 export const updateInwardInventory = (id, data) => {

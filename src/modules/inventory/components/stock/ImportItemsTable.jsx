@@ -4,7 +4,11 @@ import { ProductSearchInput } from './ProductSearchInput';
 import { Button } from '../../../../shared/components/Button';
 import IconButton from '../../../../shared/components/IconButton';
 import { Table } from '../../../../shared/components/Table';
+import { lookupProductsByCodes } from '../../services/inventoryService';
 import { downloadExcelTemplate, parseImportExcelFile } from '../../utils/excelTemplate';
+import { createProductIndexes, normalizeProductCode } from '../../utils/stockImportUtils';
+
+const PAGE_SIZE = 50;
 
 export const ImportItemsTable = ({
   items = [],
@@ -20,6 +24,12 @@ export const ImportItemsTable = ({
   const fileInputRef = useRef(null);
   const [importError, setImportError] = useState('');
   const [importWarning, setImportWarning] = useState('');
+  const [isMatchingProducts, setIsMatchingProducts] = useState(false);
+  const [page, setPage] = useState(0);
+  const pageCount = Math.ceil(items.length / PAGE_SIZE);
+  const currentPage = Math.min(page, Math.max(pageCount - 1, 0));
+  const pageStart = currentPage * PAGE_SIZE;
+  const visibleItems = items.slice(pageStart, pageStart + PAGE_SIZE);
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -36,6 +46,29 @@ export const ImportItemsTable = ({
       return;
     }
 
+    setImportWarning('Đang đối chiếu mã hàng với danh mục...');
+    setIsMatchingProducts(true);
+    let importProductIndexes;
+    try {
+      const productCodes = [
+        ...new Set(result.data.map((row) => normalizeProductCode(row.productCode)).filter(Boolean)),
+      ];
+      const lookupResponse = await lookupProductsByCodes(productCodes);
+      const lookupSuccess = lookupResponse?.success ?? lookupResponse?.Success;
+      const matchedProducts = lookupResponse?.data ?? lookupResponse?.Data;
+      if (lookupSuccess !== true || !Array.isArray(matchedProducts)) {
+        throw new Error(lookupResponse?.message || lookupResponse?.Message || 'Phản hồi tra cứu không hợp lệ.');
+      }
+      importProductIndexes = createProductIndexes([...products, ...matchedProducts]);
+    } catch (error) {
+      setImportError(`Không thể đối chiếu mã hàng với danh mục: ${error.message}`);
+      setImportWarning('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    } finally {
+      setIsMatchingProducts(false);
+    }
+
     const importRows = [];
     const notFoundList = [];
     const nameMismatchErrors = [];
@@ -43,10 +76,7 @@ export const ImportItemsTable = ({
     const duplicateNameErrors = [];
 
     for (const row of result.data) {
-      const matchedProduct = products.find(
-        (p) =>
-          p.productCode?.toLowerCase() === row.productCode.toLowerCase()
-      );
+      const matchedProduct = importProductIndexes.byCode.get(normalizeProductCode(row.productCode));
 
       if (matchedProduct) {
         // Bước 2: Kiểm tra bất nhất Mã hàng vs Tên hàng giữa Excel và DB
@@ -74,9 +104,7 @@ export const ImportItemsTable = ({
         // Bước 3: Mã chưa có trong DB -> kiểm tra Tên có bị trùng với sản phẩm khác không
         const excelName = (row.productName || '').trim().toLowerCase();
         if (excelName) {
-          const existingByName = products.find(
-            (p) => (p.productName || '').trim().toLowerCase() === excelName
-          );
+          const existingByName = importProductIndexes.byName.get(excelName);
           if (existingByName) {
             duplicateNameErrors.push(
               `Dòng có mã ${row.productCode}: Tên sản phẩm "${row.productName}" ` +
@@ -129,10 +157,15 @@ export const ImportItemsTable = ({
     }
 
     onImportRows?.(importRows);
+    setPage(0);
 
     if (notFoundList.length > 0) {
+      const listedCodes = notFoundList.slice(0, 10).join(', ');
+      const remainingCount = notFoundList.length - 10;
       setImportWarning(
-        `${notFoundList.length} mã chưa có trong hệ thống: ${notFoundList.join(', ')}. Đã thêm từ file Excel.`
+        `${notFoundList.length} mã chưa có trong hệ thống: ${listedCodes}` +
+          (remainingCount > 0 ? ` và ${remainingCount} mã khác` : '') +
+          '. Đã thêm từ file Excel.'
       );
     }
 
@@ -142,9 +175,11 @@ export const ImportItemsTable = ({
     {
       key: 'index',
       header: 'STT',
-      width: 48,
+      width: 64,
       align: 'center',
-      render: (_, row) => items.findIndex((i) => i.id === row.id) + 1,
+      render: (_, __, rowIdx) => (
+        <span className="whitespace-nowrap tabular-nums">{pageStart + rowIdx + 1}</span>
+      ),
     },
     {
       key: 'productCode',
@@ -340,6 +375,7 @@ export const ImportItemsTable = ({
             accept=".xlsx, .xls, .csv"
             className="hidden"
             id="excel-upload"
+            disabled={isMatchingProducts}
             onChange={handleFileChange}
           />
           <label
@@ -347,7 +383,7 @@ export const ImportItemsTable = ({
             className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-[#404040] dark:bg-[#1a1a1a] dark:text-[#b3b3b3] dark:hover:bg-[#333333]"
           >
             <FileSpreadsheet size={16} />
-            Import Excel
+            {isMatchingProducts ? 'Đang đối chiếu mã hàng...' : 'Import Excel'}
           </label>
           <button
             type="button"
@@ -391,10 +427,38 @@ export const ImportItemsTable = ({
           </div>
         )}
 
+      {pageCount > 1 && (
+        <div className="flex items-center justify-between gap-3 text-sm text-slate-600 dark:text-[#b3b3b3]">
+          <span>
+            Hiển thị {pageStart + 1}-{Math.min(pageStart + PAGE_SIZE, items.length)} / {items.length} dòng
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentPage === 0}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              Trang trước
+            </Button>
+            <span>
+              {currentPage + 1} / {pageCount}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentPage >= pageCount - 1}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Trang sau
+            </Button>
+          </div>
+        </div>
+      )}
 
       <Table
         columns={displayColumns}
-        data={items}
+        data={visibleItems}
         emptyMessage='Chưa có sản phẩm nào. Hãy tìm kiếm ở ô trên.'
       />
     </section>

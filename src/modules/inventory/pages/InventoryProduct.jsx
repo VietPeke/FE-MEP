@@ -52,6 +52,12 @@ export const ProductManagement = () => {
     handleBulkToggleStatus,
     refetch,
   } = useProductList(activeQueryParams);
+  const selectedProducts = products.filter((product) =>
+    selectedIds.includes(product.productId || product.id)
+  );
+  const selectedHasUnpricedProducts = selectedProducts.some(
+    (product) => Number(product.salePrice) <= 0
+  );
 
   // Đếm số filter đang thực sự áp dụng, hiện badge trên nút "Bộ lọc"
   const activeFilterCount = useMemo(() => {
@@ -170,7 +176,13 @@ export const ProductManagement = () => {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  className="flex items-center gap-1 rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-700 dark:bg-[#1a1a1a] dark:text-blue-400 dark:hover:bg-[#333333]"
+                  className="flex items-center gap-1 rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-bold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-700 dark:bg-[#1a1a1a] dark:text-blue-400 dark:hover:bg-[#333333]"
+                  disabled={selectedHasUnpricedProducts}
+                  title={
+                    selectedHasUnpricedProducts
+                      ? 'Bỏ chọn hàng hóa chưa có giá bán lớn hơn 0'
+                      : undefined
+                  }
                   onClick={async () => {
                     if (window.confirm(`Mở bán ${selectedIds.length} sản phẩm?`)) {
                       const ok = await handleBulkToggleStatus(selectedIds, true);
@@ -264,6 +276,7 @@ export const ProductManagement = () => {
                 <Icon name="upload_file" className="text-sm" /> Nhập từ Excel
               </button>
             )}
+<<<<<<< HEAD
             {/* Ẩn nút Thêm mới theo yêu cầu (2026-12-12), bỏ block comment để hiện lại:
             {hasPermission(user, 'PRODUCT_CREATE') && (
               <button
@@ -277,6 +290,8 @@ export const ProductManagement = () => {
               <Icon name="add" className="text-sm" /> Thêm mới
             </button>
             )} */}
+=======
+>>>>>>> caf713d7f981e9247feed13c8ca3fabc69cf248f
           </div>
         </div>
 

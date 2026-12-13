@@ -11,6 +11,7 @@ export const ENDPOINTS = {
     REVENUE_BY_TIME: '/api/reports/revenue-by-time',
     LOW_STOCK: '/api/reports/low-stock',
     PRODUCT_PROFIT: '/api/reports/product-profit',
+    PRODUCT_SALES_HISTORY: (productId) => `/api/reports/product-sales-history/${productId}`,
     SUPPLIER_DETAIL: '/api/reports/supplier-detail',
     STOCK_LEDGER: (branchProductId) => `/api/reports/stock-ledger/${branchProductId}`,
     SNAPSHOT_DAILY: '/api/reports/snapshot-daily',
@@ -57,6 +58,7 @@ export const ENDPOINTS = {
     // ================= Products =================
     GET_PRODUCTS: '/api/Products',
     GET_PRODUCTS_LOOKUP: '/api/Products/lookup',
+    LOOKUP_PRODUCTS_BY_CODES: '/api/Products/lookup-by-codes',
     SEARCH_PRODUCTS: '/api/Products/search',
     CREATE_PRODUCT: '/api/Products',
     GET_PRODUCT: (id) => `/api/Products/${id}`,

@@ -654,6 +654,7 @@ export const ShiftManagement = () => {
       setShifts((prev) => [newShift, ...prev]);
       setShiftSummary(newShift);
       setShowStartModal(false);
+      window.dispatchEvent(new CustomEvent('shift-state-changed', { detail: { type: 'opened', shiftId: newShift.id } }));
     } catch (err) {
       console.error('[ShiftManagement] Error starting shift:', err);
       // Nếu 409 - có ca đang mở, tự fetch ca đó về
@@ -672,6 +673,7 @@ export const ShiftManagement = () => {
               return [existingOpen, ...prev];
             });
             setShowStartModal(false);
+            window.dispatchEvent(new CustomEvent('shift-state-changed', { detail: { type: 'opened', shiftId: existingOpen.id } }));
             alert('Đã phát hiện ca bán đang mở. Bạn có thể tiếp tục bán hàng hoặc chốt ca.');
             return;
           }
