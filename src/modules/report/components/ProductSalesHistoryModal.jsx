@@ -10,7 +10,7 @@ const SALES_HISTORY_COLUMNS = [
   { key: 'soldAt', header: 'Thời điểm', width: '150px', render: (v) => fmtDate(v) },
   {
     key: 'invoiceCode',
-    header: 'Mã HĐ',
+    header: 'Mã Đơn',
     width: '130px',
     render: (v, row) => v || `#${String(row.invoiceId).slice(0, 8)}`,
   },
@@ -36,7 +36,7 @@ const SALES_HISTORY_COLUMNS = [
     align: 'right',
     render: (v) => <span className="font-medium text-blue-600">{formatCurrency(v)}</span>,
   },
-  { key: 'costPrice', header: 'Giá vốn/ĐVCB', align: 'right', render: (v) => formatCurrency(v) },
+  { key: 'costPrice', header: 'Giá vốn', align: 'right', render: (v) => formatCurrency(v) },
   {
     key: 'lineCost',
     header: 'Chi phí vốn',
