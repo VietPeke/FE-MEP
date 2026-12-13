@@ -17,7 +17,7 @@ export const StockMovementReport = ({ data, isLoading, fromDate, toDate, product
 
   const items = useMemo(() => {
     const all = data?.items || [];
-    if (productStatus === 'active') return all.filter(i => !i.isDeleted);
+    if (productStatus === 'active') return all.filter(i => i.isOnSale);
     if (productStatus === 'deleted') return all.filter(i => i.isDeleted);
     return all;
   }, [data?.items, productStatus]);
