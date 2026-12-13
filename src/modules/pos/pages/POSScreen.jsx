@@ -37,7 +37,7 @@ import {
 import * as signalR from '@microsoft/signalr';
 import { apiPosGet } from '../../../services/apiClient';
 
-const PAYMENT_LABELS = { cash: 'Tiền mặt', transfer: 'Chuyển khoản' };
+const PAYMENT_LABELS = { cash: 'Tiền mặt', transfer: 'Chuyển khoản', debt: 'Mua chịu' };
 const newPaymentLine = (method = 'cash') => ({ id: Date.now(), method, amount: 0 });
 
 // Map API product sang format POS cart (có hỗ trợ UOM)
@@ -500,8 +500,8 @@ const POSScreen = () => {
 
       // 3. Tạo thanh toán
       // Backend C# expect: Cash, Transfer, Card (PascalCase)
-      const PAYMENT_LABELS_VN = { cash: 'Tiền mặt', transfer: 'Chuyển khoản' };
-      const paymentMethods = { cash: 'Cash', transfer: 'Transfer' };
+      const PAYMENT_LABELS_VN = { cash: 'Tiền mặt', transfer: 'Chuyển khoản', debt: 'Mua chịu' };
+      const paymentMethods = { cash: 'Cash', transfer: 'Transfer', debt: 'Debt' };
       const payMethodsVN = [];
       for (const line of lines) {
         const method = paymentMethods[line.method] || 'Cash';
@@ -643,6 +643,16 @@ const POSScreen = () => {
     const activeShift = await resolveActiveShift();
     if (!activeShift) {
       showNotice('Vui lòng mở ca bán hàng trước khi thanh toán.', 'error');
+      return;
+    }
+
+    // Mua chịu: ghi nhận toàn bộ đơn vào công nợ khách (không thu tiền)
+    if (cart.paymentMethod === 'Mua chịu' || cart.paymentMethod === 'Debt') {
+      if (!selectedCustomer) {
+        showNotice('Bán chịu yêu cầu phải chọn khách hàng.', 'error');
+        return;
+      }
+      await processOrder([{ method: 'debt', amount: finalTotal }], 0);
       return;
     }
 

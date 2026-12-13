@@ -187,6 +187,7 @@ const PosCartPanel = ({
     ['payments', 'Tiền mặt'],
     ['account_balance', 'Chuyển khoản'],
     ['merge', 'Kết hợp'],
+    ['handshake', 'Mua chịu'],
   ];
 
   return (
@@ -249,7 +250,7 @@ const PosCartPanel = ({
           </div>
         </div>
 
-        <div className="mb-4 grid grid-cols-3 gap-1.5">
+        <div className="mb-4 grid grid-cols-4 gap-1.5">
           {paymentMethods.map(([icon, method]) => (
             <button
               key={method}
