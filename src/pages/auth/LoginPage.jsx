@@ -64,10 +64,6 @@ const LoginPage = () => {
           error={error}
           clearError={() => setError('')}
         />
-
-        <p className="mt-8 text-center text-sm font-medium text-on-surface-variant dark:text-[#999999]">
-          Liên hệ Admin để cấp tài khoản.
-        </p>
       </div>
 
       {/* CỘT PHẢI - BANNER HÌNH ẢNH */}
