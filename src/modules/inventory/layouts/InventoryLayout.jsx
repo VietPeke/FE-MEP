@@ -13,7 +13,6 @@ const HUB_URL = `${API_BASE}/r/mepHub`;
 
 const InventoryLayout = () => {
   const { user } = useAuth();
-  const roles = Array.isArray(user?.roles) ? user.roles : user?.role ? [user.role] : [];
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [toasts, setToasts] = useState([]);
   const hubRef = useRef(null);
